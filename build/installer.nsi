@@ -29,8 +29,8 @@ VIAddVersionKey ProductName "WinTray"
 VIAddVersionKey FileDescription "WinTray Setup"
 VIAddVersionKey FileVersion "${WINTRAY_DISPLAY_VERSION}"
 VIAddVersionKey LegalCopyright "Copyright (c) OUBIGFA"
-!define MUI_ICON "..\internal\branding\assets\logo.ico"
-!define MUI_UNICON "..\internal\branding\assets\logo.ico"
+!define MUI_ICON "..\internal\branding\assets\arca.ico"
+!define MUI_UNICON "..\internal\branding\assets\arca.ico"
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES

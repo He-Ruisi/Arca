@@ -296,6 +296,15 @@ func (s *Store) DeleteScanSource(ctx context.Context, id string) error {
 	return nil
 }
 
+// MarkAppMissing marks a scanned application as missing so it leaves v_apps_merged
+// while preserving any user overrides if reinstalled later.
+func (s *Store) MarkAppMissing(ctx context.Context, appID string) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE scanned_apps SET is_missing = 1 WHERE app_id = ?`, appID); err != nil {
+		return fmt.Errorf("mark app missing %q: %w", appID, err)
+	}
+	return nil
+}
+
 // ListCategories returns all application categories ordered by sort_order.
 func (s *Store) ListCategories(ctx context.Context) ([]model.Category, error) {
 	rows, err := s.db.QueryContext(ctx, `

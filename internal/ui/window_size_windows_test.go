@@ -14,10 +14,11 @@ import (
 	"time"
 	"unsafe"
 
-	native "github.com/egoist/mygo/ui"
-	"github.com/lxn/win"
 	"arca/internal/config"
 	"arca/internal/i18n"
+
+	native "github.com/egoist/mygo/ui"
+	"github.com/lxn/win"
 )
 
 // WinOne spacing uses independent scroll regions. Every control stays

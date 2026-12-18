@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -18,14 +19,20 @@ import (
 	"arca/internal/config"
 	"arca/internal/i18n"
 	"arca/internal/ipc"
+	"arca/internal/launcher"
 	"arca/internal/logging"
 	"arca/internal/orchestrator"
+	"arca/internal/scanner"
+	"arca/internal/service"
 	"arca/internal/startup"
+	catalogdb "arca/internal/store"
 	"arca/internal/tray"
 	"arca/internal/traybox"
 	"arca/internal/ui"
+	"arca/internal/uninstaller"
 	"arca/internal/update"
 	"arca/internal/version"
+	"arca/internal/win32"
 )
 
 const (
@@ -106,6 +113,21 @@ func Run(args []string) int {
 		logger.Warn(fmt.Sprintf("load settings failed; defaults kept in memory: %v", settingsErr))
 	}
 
+	var catalogSvc *service.CatalogService
+	var launcherSvc *launcher.Service
+	var uninstallerSvc *uninstaller.Service
+	catalogStore, catalogErr := catalogdb.OpenDefault()
+	if catalogErr != nil {
+		logger.Warn(fmt.Sprintf("open catalog store failed: %v", catalogErr))
+	} else {
+		defer func() { _ = catalogStore.Close() }()
+		catalogSvc = service.NewCatalogService(catalogStore, win32.NewRegistryScanner())
+		catalogSvc.SetUWPScanner(scanner.NewUWPScanner())
+		catalogSvc.SetEnrichers(filepath.Join(appDir, "icons"), win32.NewIconExtractor(), win32.NewPEInspector())
+		launcherSvc = launcher.NewService(win32.NewShellLauncher(), catalogStore)
+		uninstallerSvc = uninstaller.NewService(win32.NewUninstallRunner(), win32.NewRecycleBin(), catalogStore)
+	}
+
 	registrar := startup.NewRegistrar(appName)
 	logon := newLatestOnly(func(s config.Settings) { ensureRunAtLogon(registrar, s, logger) })
 	appTasks, appTasksErr := startup.NewAppTasks()
@@ -123,7 +145,7 @@ func Run(args []string) int {
 		appTaskWorker.Wait()
 	}()
 	return runMainSession(args, settings, sessionServices{
-		store: store, logger: logger, activationName: activationEvent, readyName: readyMarker,
+		store: store, logger: logger, catalog: catalogSvc, launcher: launcherSvc, uninstaller: uninstallerSvc, activationName: activationEvent, readyName: readyMarker,
 		beginExit:     deadline.start,
 		setRunAtLogon: logon.Request,
 		syncAppTasks: func(r appTaskSyncRequest) {
@@ -163,6 +185,9 @@ func (r appTaskSyncRequest) snapshot() appTaskSyncRequest {
 type sessionServices struct {
 	store             *config.Store
 	logger            *logging.Logger
+	catalog           *service.CatalogService
+	launcher          *launcher.Service
+	uninstaller       *uninstaller.Service
 	activationName    string
 	readyName         string
 	beginExit         func()
@@ -447,6 +472,9 @@ func runMainSession(args []string, settings config.Settings, services sessionSer
 		createMainWindow = ui.NewBackgroundWindow
 	}
 	mainWindow, err = createMainWindow(settings, ui.Callbacks{
+		Catalog:     services.catalog,
+		Launcher:    services.launcher,
+		Uninstaller: services.uninstaller,
 		OnSave: func(s config.Settings) {
 			if saveErr := store.Save(s); saveErr != nil {
 				logger.Warn(fmt.Sprintf("save settings failed: %v", saveErr))

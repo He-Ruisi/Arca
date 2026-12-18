@@ -207,6 +207,75 @@ type Messages struct {
 	LanguageZhLabel             string
 	LanguageEnLabel             string
 	SwitchLanguageHint          string
+	CatalogTab                  string
+	CatalogSearchPlaceholder    string
+	CatalogScanAction           string
+	CatalogScanning             string
+	CatalogCount                string
+	CatalogSourceAll            string
+	CatalogSourceRegistry       string
+	CatalogSourcePortable       string
+	CatalogSourceUWP            string
+	CatalogSortName             string
+	CatalogSortMostUsed         string
+	CatalogSortRecent           string
+	CatalogSortSize             string
+	CatalogEmpty                string
+	CatalogSelectHint           string
+	CatalogDetailsTitle         string
+	CatalogPublisher            string
+	CatalogVersion              string
+	CatalogSize                 string
+	CatalogInstallLocation      string
+	CatalogExePath              string
+	CatalogRegistryPath         string
+	CatalogUninstallCmd         string
+	CatalogFavorite             string
+	CatalogUnfavorite           string
+	CatalogEdit                 string
+	CatalogAddToManaged         string
+	CatalogAddedToManaged       string
+	CatalogOpenLocation         string
+	CatalogEditTitle            string
+	CatalogCustomName           string
+	CatalogCustomDesc           string
+	CatalogCategory             string
+	CatalogCustomArgs           string
+	CatalogCustomWorkingDir     string
+	CatalogSave                 string
+	CatalogCancel               string
+	CatalogUnavailable          string
+	CatalogLaunch               string
+	CatalogRunAsAdmin           string
+	CatalogOpenRegistry         string
+	CatalogManageDirs           string
+	CatalogAddDir               string
+	CatalogRemoveDir            string
+	CatalogDirsTitle            string
+	CatalogDirsEmpty            string
+	CatalogLaunchCount          string
+	CatalogCategoryAll          string
+	CatalogOnlyFavorites        string
+	CatalogShowHidden           string
+	CatalogHide                 string
+	CatalogUnhide               string
+	CatalogUninstall            string
+	CatalogUninstalling         string
+	CatalogForceRemove          string
+	CatalogRemovePortable       string
+	CatalogLeftoversTitle       string
+	CatalogLeftoversHint        string
+	CatalogLeftoversEmpty       string
+	CatalogLeftoversClean       string
+	CatalogLeftoversSkip        string
+	CatalogConfidenceHigh       string
+	CatalogConfidenceMed        string
+	CatalogForceTitle           string
+	CatalogForceConfirmBody     string
+	CatalogForceConfirmAction   string
+	CatalogPortableBody         string
+	CatalogPortableHideOnly     string
+	CatalogPortableRecycle      string
 }
 
 var zhCN = Messages{
@@ -403,6 +472,75 @@ var zhCN = Messages{
 	LogsTitle:                   "日志",
 	CleanupRestoreTitle:         "重置数据",
 	LanguageEnLabel:             "English",
+	CatalogTab:                  "本地应用",
+	CatalogSearchPlaceholder:    "搜索应用名称、路径或发布商",
+	CatalogScanAction:           "扫描应用",
+	CatalogScanning:             "正在扫描…",
+	CatalogCount:                "%d 个应用",
+	CatalogSourceAll:            "全部",
+	CatalogSourceRegistry:       "安装版",
+	CatalogSourcePortable:       "绿色版",
+	CatalogSourceUWP:            "UWP",
+	CatalogSortName:             "按名称",
+	CatalogSortMostUsed:         "最常使用",
+	CatalogSortRecent:           "最近打开",
+	CatalogSortSize:             "按体积",
+	CatalogEmpty:                "未发现匹配应用，可点击“扫描应用”重新发现",
+	CatalogSelectHint:           "选择一个应用查看详情与快捷操作",
+	CatalogDetailsTitle:         "应用详情",
+	CatalogPublisher:            "发布商",
+	CatalogVersion:              "版本",
+	CatalogSize:                 "占用体积",
+	CatalogInstallLocation:      "安装目录",
+	CatalogExePath:              "可执行文件",
+	CatalogRegistryPath:         "注册表路径",
+	CatalogUninstallCmd:         "卸载命令",
+	CatalogFavorite:             "收藏",
+	CatalogUnfavorite:           "取消收藏",
+	CatalogEdit:                 "编辑信息",
+	CatalogAddToManaged:         "加入启动列表",
+	CatalogAddedToManaged:       "已在启动列表",
+	CatalogOpenLocation:         "打开位置",
+	CatalogEditTitle:            "编辑应用信息",
+	CatalogCustomName:           "自定义名称",
+	CatalogCustomDesc:           "简介备注",
+	CatalogCategory:             "应用分类",
+	CatalogCustomArgs:           "自定义启动参数",
+	CatalogCustomWorkingDir:     "自定义工作目录",
+	CatalogSave:                 "保存",
+	CatalogCancel:               "取消",
+	CatalogUnavailable:          "本地应用库尚未初始化",
+	CatalogLaunch:               "启动",
+	CatalogRunAsAdmin:           "管理员运行",
+	CatalogOpenRegistry:         "直达注册表",
+	CatalogManageDirs:           "扫描目录",
+	CatalogAddDir:               "添加绿色目录…",
+	CatalogRemoveDir:            "移除",
+	CatalogDirsTitle:            "自定义绿色软件目录",
+	CatalogDirsEmpty:            "暂未添加自定义目录，点击下方按钮添加本地工具文件夹",
+	CatalogLaunchCount:          "启动次数",
+	CatalogCategoryAll:          "全部分类",
+	CatalogOnlyFavorites:        "仅收藏",
+	CatalogShowHidden:           "显示隐藏",
+	CatalogHide:                 "隐藏",
+	CatalogUnhide:               "取消隐藏",
+	CatalogUninstall:            "卸载",
+	CatalogUninstalling:         "正在卸载…",
+	CatalogForceRemove:          "强制删除",
+	CatalogRemovePortable:       "移除…",
+	CatalogLeftoversTitle:       "安全残留清理确认",
+	CatalogLeftoversHint:        "勾选确认后将文件移入回收站，不会直接永久删除",
+	CatalogLeftoversEmpty:       "未发现可安全清理的残留项",
+	CatalogLeftoversClean:       "移入回收站并清理",
+	CatalogLeftoversSkip:        "跳过清理",
+	CatalogConfidenceHigh:       "高置信度",
+	CatalogConfidenceMed:        "中置信度",
+	CatalogForceTitle:           "强制删除确认",
+	CatalogForceConfirmBody:     "将结束目录内关联进程、把安装目录移入回收站并删除注册表卸载项：%s",
+	CatalogForceConfirmAction:   "移入回收站并强删",
+	CatalogPortableBody:         "请选择绿色软件“%s”的移除方式",
+	CatalogPortableHideOnly:     "仅从列表隐藏",
+	CatalogPortableRecycle:      "移入回收站",
 }
 
 var enUS = Messages{
@@ -599,6 +737,75 @@ var enUS = Messages{
 	LogsTitle:                   "Logs",
 	CleanupRestoreTitle:         "Reset data",
 	LanguageEnLabel:             "English",
+	CatalogTab:                  "Local Apps",
+	CatalogSearchPlaceholder:    "Search apps by name, path or publisher",
+	CatalogScanAction:           "Scan Apps",
+	CatalogScanning:             "Scanning…",
+	CatalogCount:                "%d apps",
+	CatalogSourceAll:            "All",
+	CatalogSourceRegistry:       "Installed",
+	CatalogSourcePortable:       "Portable",
+	CatalogSourceUWP:            "UWP",
+	CatalogSortName:             "Name",
+	CatalogSortMostUsed:         "Most used",
+	CatalogSortRecent:           "Recent",
+	CatalogSortSize:             "Size",
+	CatalogEmpty:                "No matching apps found; click Scan Apps to refresh",
+	CatalogSelectHint:           "Select an app to inspect details and actions",
+	CatalogDetailsTitle:         "App Details",
+	CatalogPublisher:            "Publisher",
+	CatalogVersion:              "Version",
+	CatalogSize:                 "Size",
+	CatalogInstallLocation:      "Install location",
+	CatalogExePath:              "Executable",
+	CatalogRegistryPath:         "Registry key",
+	CatalogUninstallCmd:         "Uninstall command",
+	CatalogFavorite:             "Favorite",
+	CatalogUnfavorite:           "Unfavorite",
+	CatalogEdit:                 "Edit info",
+	CatalogAddToManaged:         "Add to Programs",
+	CatalogAddedToManaged:       "In Programs",
+	CatalogOpenLocation:         "Open location",
+	CatalogEditTitle:            "Edit Application Info",
+	CatalogCustomName:           "Custom name",
+	CatalogCustomDesc:           "Description",
+	CatalogCategory:             "Category",
+	CatalogCustomArgs:           "Custom launch arguments",
+	CatalogCustomWorkingDir:     "Custom working directory",
+	CatalogSave:                 "Save",
+	CatalogCancel:               "Cancel",
+	CatalogUnavailable:          "Local app catalog is unavailable",
+	CatalogLaunch:               "Launch",
+	CatalogRunAsAdmin:           "Run as admin",
+	CatalogOpenRegistry:         "Open in Regedit",
+	CatalogManageDirs:           "Scan folders",
+	CatalogAddDir:               "Add folder…",
+	CatalogRemoveDir:            "Remove",
+	CatalogDirsTitle:            "Portable Software Folders",
+	CatalogDirsEmpty:            "No custom portable folders added yet",
+	CatalogLaunchCount:          "Launch count",
+	CatalogCategoryAll:          "All categories",
+	CatalogOnlyFavorites:        "Favorites",
+	CatalogShowHidden:           "Show hidden",
+	CatalogHide:                 "Hide",
+	CatalogUnhide:               "Unhide",
+	CatalogUninstall:            "Uninstall",
+	CatalogUninstalling:         "Uninstalling…",
+	CatalogForceRemove:          "Force remove",
+	CatalogRemovePortable:       "Remove…",
+	CatalogLeftoversTitle:       "Leftovers Removal",
+	CatalogLeftoversHint:        "Checked folders move to the Recycle Bin instead of permanent deletion",
+	CatalogLeftoversEmpty:       "No safe leftover items found",
+	CatalogLeftoversClean:       "Move to Recycle Bin",
+	CatalogLeftoversSkip:        "Skip",
+	CatalogConfidenceHigh:       "High",
+	CatalogConfidenceMed:        "Medium",
+	CatalogForceTitle:           "Confirm Force Removal",
+	CatalogForceConfirmBody:     "Terminates related processes, moves the install folder to the Recycle Bin, and deletes the uninstall key: %s",
+	CatalogForceConfirmAction:   "Move to Recycle Bin & Remove",
+	CatalogPortableBody:         "Choose how to remove portable app %s",
+	CatalogPortableHideOnly:     "Hide from list",
+	CatalogPortableRecycle:      "Move to Recycle Bin",
 }
 
 func Resolve(language string) Lang {

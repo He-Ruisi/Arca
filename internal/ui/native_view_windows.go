@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	native "github.com/egoist/mygo/ui"
@@ -39,7 +40,7 @@ type desktopState struct {
 	detailFor             string
 	split                 kit.SplitState
 	removeID              string
-	installedApps         *installedAppPicker
+	catalog               catalogState
 }
 
 func nativeAction(c *native.Context, label string, icon *native.SVG) native.Element {
@@ -73,7 +74,10 @@ func (w *MainWindow) nativeView(c *native.Context) {
 		native.Box(c).FillWidth().Height(1).Background(kit.Colors(c).Hairline)
 		w.nativeFooter(c, m)
 	})
-	w.nativeInstalledApps(c, m)
+	w.nativeCatalogEditModal(c, m)
+	w.nativeCatalogDirsModal(c, m)
+	w.nativeCatalogLeftoversModal(c, m)
+	w.nativeCatalogRemoveModal(c, m)
 	w.desktop.numberCommits = w.desktop.frameNumberCommits
 	// Read the footer's exit gesture before blur saves. Pointer-down moves
 	// focus first; do not block its matching click in a save/validation call.
@@ -146,9 +150,17 @@ func (w *MainWindow) resetNativeList(first int) {
 func (w *MainWindow) nativePrograms(c *native.Context, m i18n.Messages) ([]string, []string) {
 	var dropped, replacement []string
 	native.Column(c).Grow(1).MinHeight(0).Padding(0, 24, 16, 24).Gap(16).Children(func() {
-		kit.Tabs(c, &w.desktop.pageTab, []kit.Tab{{Label: m.ProgramsTab, Icon: icons.List}, {Label: m.SettingsTab, Icon: icons.Settings}}, func(apply func()) { w.commitNativeEdits(); apply() })
-		if w.desktop.pageTab == 1 {
+		kit.Tabs(c, &w.desktop.pageTab, []kit.Tab{
+			{Label: m.ProgramsTab, Icon: icons.List},
+			{Label: m.SettingsTab, Icon: icons.Settings},
+			{Label: m.CatalogTab, Icon: icons.WindowFrame},
+		}, func(apply func()) { w.commitNativeEdits(); apply() })
+		switch w.desktop.pageTab {
+		case 1:
 			w.nativeSettings(c, m)
+			return
+		case 2:
+			w.nativeCatalog(c, m)
 			return
 		}
 		native.Row(c).GapX(16).GapY(8).Wrap().AlignItems(native.Center).Children(func() {
@@ -156,7 +168,8 @@ func (w *MainWindow) nativePrograms(c *native.Context, m i18n.Messages) ([]strin
 				w.nativeChooseProgram(false)
 			}
 			if nativeAction(c, m.AddInstalledApps, icons.WindowFrame).Clicked() {
-				w.nativeOpenInstalledApps()
+				w.commitNativeEdits()
+				w.desktop.pageTab = 2
 			}
 			if !w.settings.RunAtLogon {
 				p, t := kit.Colors(c), c.Theme()
@@ -467,6 +480,33 @@ func (w *MainWindow) nativeAddPaths(paths []string, replace bool) {
 	if shouldDefaultLaunchHidden(entry.ExePath) && startModeOf(*entry) != startNormal {
 		startHidden.applyTo(entry)
 	}
+	w.save()
+	if w.desktop.window != nil {
+		w.loadNativeIcons()
+	}
+}
+
+func (w *MainWindow) nativeAddApplications(applications []shellapp.Application) {
+	if len(applications) == 0 {
+		return
+	}
+	w.commitNativeEdits()
+	if w.desktop.icons == nil {
+		w.desktop.icons = make(map[string]*native.Bitmap)
+	}
+	base := time.Now().UnixNano()
+	for index, app := range applications {
+		if app.Icon != nil {
+			w.desktop.icons[app.Path] = native.NewBitmap(app.Icon)
+		}
+		w.settings.ManagedApps = append(w.settings.ManagedApps, config.ManagedAppEntry{
+			ID: strconv.FormatInt(base+int64(index), 10), Name: app.Name, ExePath: app.Path,
+			Args: app.Args, WorkingDirectory: app.WorkingDirectory,
+			Schedule: config.Schedule{AutoExitMinutes: config.DefaultAutoExitMinutes, FrequencyDays: 1, FrequencyRuns: 1},
+		})
+	}
+	w.desktop.selected = len(w.settings.ManagedApps) - 1
+	w.desktop.list.ScrollIntoView(w.desktop.selected)
 	w.save()
 	if w.desktop.window != nil {
 		w.loadNativeIcons()

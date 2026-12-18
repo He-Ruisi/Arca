@@ -20,7 +20,10 @@ import (
 	"arca/internal/branding"
 	"arca/internal/config"
 	"arca/internal/i18n"
+	"arca/internal/launcher"
+	"arca/internal/service"
 	"arca/internal/shellapp"
+	"arca/internal/uninstaller"
 )
 
 type Callbacks struct {
@@ -41,6 +44,9 @@ type Callbacks struct {
 	OnExit                    func()
 	OnRunSilently             func()
 	OnHideToTray              func()
+	Catalog                   *service.CatalogService
+	Launcher                  *launcher.Service
+	Uninstaller               *uninstaller.Service
 }
 
 // MainWindow owns the mygo desktop and an invisible owner for the existing
@@ -342,12 +348,6 @@ func (w *MainWindow) ShowMainWindow() {
 
 func (w *MainWindow) HideMainWindow() {
 	w.commitNativeEdits()
-	if picker := w.desktop.installedApps; picker != nil {
-		if picker.cancel != nil {
-			picker.cancel()
-		}
-		w.desktop.installedApps = nil
-	}
 	w.programStatuses = nil
 	if w.iconsCancel != nil {
 		w.iconsCancel()
@@ -358,6 +358,7 @@ func (w *MainWindow) HideMainWindow() {
 		w.desktop.window = nil
 		window.Destroy()
 		w.desktop.icons = nil
+		w.clearCatalogIcons()
 		w.desktop.numberCommits = nil
 		w.desktop.frameNumberCommits = nil
 		w.desktop.frameBlurCommits = nil
