@@ -17,10 +17,10 @@ import (
 	"github.com/lxn/walk"
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/branding"
-	"wintray/internal/config"
-	"wintray/internal/i18n"
-	"wintray/internal/shellapp"
+	"arca/internal/branding"
+	"arca/internal/config"
+	"arca/internal/i18n"
+	"arca/internal/shellapp"
 )
 
 type Callbacks struct {
@@ -64,12 +64,52 @@ type MainWindow struct {
 	iconsCancel       context.CancelFunc
 }
 
-// Keep the existing default window size. WinOne's roomier settings and the
-// program list scroll independently inside it while page actions stay fixed.
+// Keep the existing default/target window size for layout tests and large
+// screens, while scaling down gracefully on smaller displays or high DPI.
 const (
-	mainWindowMinWidth  = 1200
-	mainWindowMinHeight = 850
+	mainWindowMinWidth    = 1200
+	mainWindowMinHeight   = 850
+	mainWindowFloorWidth  = 860
+	mainWindowFloorHeight = 560
 )
+
+// computeAdaptiveWindowSize computes initial and minimum client sizes that fit
+// comfortably inside the target display work area.
+func computeAdaptiveWindowSize(workW, workH int) (initW, initH, minW, minH int) {
+	if workW <= 0 || workH <= 0 {
+		return mainWindowMinWidth, mainWindowMinHeight, mainWindowMinWidth, mainWindowMinHeight
+	}
+	maxW := max(1, int(float64(workW)*0.90))
+	maxH := max(1, int(float64(workH)*0.88))
+
+	initW = min(mainWindowMinWidth, maxW)
+	floorW := mainWindowFloorWidth
+	if workW > 24 {
+		floorW = min(mainWindowFloorWidth, workW-24)
+	} else {
+		floorW = workW
+	}
+	if initW < floorW {
+		initW = floorW
+	}
+	initW = min(initW, workW)
+
+	initH = min(mainWindowMinHeight, maxH)
+	floorH := mainWindowFloorHeight
+	if workH > 48 {
+		floorH = min(mainWindowFloorHeight, workH-48)
+	} else {
+		floorH = workH
+	}
+	if initH < floorH {
+		initH = floorH
+	}
+	initH = min(initH, workH)
+
+	minW = min(initW, max(min(mainWindowFloorWidth, initW), int(float64(workW)*0.68)))
+	minH = min(initH, max(min(mainWindowFloorHeight, initH), int(float64(workH)*0.68)))
+	return initW, initH, minW, minH
+}
 
 const dispatchMessage = win.WM_APP + 0x51
 
@@ -114,7 +154,7 @@ func (w *MainWindow) initOwner() error {
 		owner.Dispose()
 		return fmt.Errorf("install main-thread dispatcher")
 	}
-	owner.SetTitle("WinTray tray owner")
+	owner.SetTitle("Arca tray owner")
 	return nil
 }
 
@@ -181,7 +221,7 @@ func (w *MainWindow) Run() int {
 		return 1
 	}
 	log.Printf("desktop: Windows=%d.%d.%d arch=%s MYGO_GPU=%q", osVersion.MajorVersion, osVersion.MinorVersion, osVersion.BuildNumber, runtime.GOARCH, renderer)
-	mygo.App.SetName("WinTray")
+	mygo.App.SetName("Arca")
 	// Use the same data directory for installed and portable copies. MyGo's
 	// window state keeps normal bounds separately from maximize/minimize state.
 	dataDir, err := config.AppDirWithError()
@@ -226,18 +266,46 @@ func (w *MainWindow) ShowMainWindow() {
 			// Releasing the whole surface when hidden keeps GPU and text
 			// caches out of the long-lived, background-only tray session.
 			w.desktop.pageTab = 0
+			primaryWork := mygo.Screen.PrimaryDisplay().WorkArea
+			initW, initH, minW, minH := computeAdaptiveWindowSize(primaryWork.Width, primaryWork.Height)
 			w.desktop.window = mygo.NewWindow(mygo.WindowOptions{
 				Title: i18n.For(w.settings.Language).WindowTitle,
-				Width: mainWindowMinWidth, Height: mainWindowMinHeight, UseContentSize: true,
+				Width: initW, Height: initH, UseContentSize: true,
 				StateKey: "main", Hidden: true, Content: native.View(w.nativeView),
 			})
 			window := w.desktop.window
 			// Minimum size includes the current Windows title bar and borders;
 			// the layout's measurements describe only the client area.
 			bounds, content := window.Bounds(), window.ContentBounds()
-			window.SetMinimumSize(mainWindowMinWidth+bounds.Width-content.Width, mainWindowMinHeight+bounds.Height-content.Height)
-			if !window.IsMaximized() && (content.Width < mainWindowMinWidth || content.Height < mainWindowMinHeight) {
-				window.SetContentSize(max(mainWindowMinWidth, content.Width), max(mainWindowMinHeight, content.Height))
+			frameW := max(0, bounds.Width-content.Width)
+			frameH := max(0, bounds.Height-content.Height)
+			display := mygo.Screen.DisplayMatching(bounds)
+			work := display.WorkArea
+			if work.Width <= 0 || work.Height <= 0 {
+				work = primaryWork
+			}
+			if work.Width > 0 && work.Height > 0 {
+				_, _, minW, minH = computeAdaptiveWindowSize(max(1, work.Width-frameW), max(1, work.Height-frameH))
+			}
+			window.SetMinimumSize(minW+frameW, minH+frameH)
+			if !window.IsMaximized() {
+				maxAllowedW, maxAllowedH := content.Width, content.Height
+				if work.Width > 0 && work.Height > 0 {
+					maxAllowedW = max(minW, work.Width-frameW)
+					maxAllowedH = max(minH, work.Height-frameH)
+				}
+				targetW := min(max(minW, content.Width), maxAllowedW)
+				targetH := min(max(minH, content.Height), maxAllowedH)
+				if targetW != content.Width || targetH != content.Height {
+					window.SetContentSize(targetW, targetH)
+					bounds = window.Bounds()
+				}
+				if work.Width > 0 && work.Height > 0 &&
+					(bounds.X < work.X || bounds.Y < work.Y ||
+						bounds.X+bounds.Width > work.X+work.Width ||
+						bounds.Y+bounds.Height > work.Y+work.Height) {
+					window.Center()
+				}
 			}
 			if icon, err := branding.AppIcon(); err == nil {
 				hwnd := win.HWND(window.NativeHandle())

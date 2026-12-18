@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"wintray/internal/config"
-	"wintray/internal/logging"
-	"wintray/internal/startup"
+	"arca/internal/config"
+	"arca/internal/logging"
+	"arca/internal/startup"
 )
 
 // Only the elevated helper's own command lines may start a task operation;
@@ -61,7 +61,7 @@ func TestStartupHelpersAbortOnReadinessTimeoutWithoutLaunching(t *testing.T) {
 			t.Fatalf("helper failure = %d, want a consumed failure (no normal launch)", got)
 		}
 	}
-	logs, err := os.ReadFile(filepath.Join(data, "WinTray", "wintray.log"))
+	logs, err := os.ReadFile(filepath.Join(data, "Arca", "arca.log"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestTaskSyncRequestSnapshotsTheEditableProgramList(t *testing.T) {
 }
 
 func TestCleanupKeepsRecoveryDataUntilOriginalStartupRestored(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "WinTray")
+	dir := filepath.Join(t.TempDir(), "Arca")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

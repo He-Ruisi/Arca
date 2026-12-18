@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"os"
 
-	"wintray/internal/config"
-	"wintray/internal/logging"
-	"wintray/internal/traybox"
+	"arca/internal/config"
+	"arca/internal/logging"
+	"arca/internal/traybox"
 )
 
 func main() {

@@ -5,8 +5,8 @@ package ui
 import (
 	"path/filepath"
 	"strings"
-	"wintray/internal/config"
-	"wintray/internal/shellapp"
+	"arca/internal/config"
+	"arca/internal/shellapp"
 )
 
 // A mode maps to the existing flags, keeping old configuration files valid.

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	native "github.com/egoist/mygo/ui"
-	"wintray/internal/i18n"
+	"arca/internal/i18n"
 )
 
 // The reused WinOne inspector scrolls independently when timing is expanded;

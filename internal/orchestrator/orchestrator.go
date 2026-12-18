@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
-	"wintray/internal/config"
-	"wintray/internal/shellapp"
-	"wintray/internal/stringutil"
+	"arca/internal/config"
+	"arca/internal/shellapp"
+	"arca/internal/stringutil"
 )
 
 // startOptions describes how a managed entry should be brought up.

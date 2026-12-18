@@ -19,8 +19,8 @@ import (
 
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/executablecopy"
-	"wintray/internal/shellapp"
+	"arca/internal/executablecopy"
+	"arca/internal/shellapp"
 )
 
 var (

@@ -23,7 +23,7 @@ func newLogFileLock(path string) (*logFileLock, error) {
 		return nil, err
 	}
 	digest := sha256.Sum256([]byte(strings.ToLower(filepath.Clean(absolute))))
-	name, err := windows.UTF16PtrFromString(fmt.Sprintf(`Local\WinTray_Log_%x`, digest))
+	name, err := windows.UTF16PtrFromString(fmt.Sprintf(`Local\Arca_Log_%x`, digest))
 	if err != nil {
 		return nil, err
 	}

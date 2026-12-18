@@ -3,7 +3,7 @@ package app
 import (
 	"strings"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func isBackgroundLaunch(args []string) bool {

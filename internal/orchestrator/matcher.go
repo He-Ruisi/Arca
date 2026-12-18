@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"wintray/internal/shellapp"
+	"arca/internal/shellapp"
 )
 
 // closeAllowedScoreThreshold is the minimum confidence score required before

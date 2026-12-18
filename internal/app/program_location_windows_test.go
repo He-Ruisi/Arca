@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestOpenProgramLocationUsesInstallFolderNotWorkingDirectory(t *testing.T) {

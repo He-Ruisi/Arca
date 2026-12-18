@@ -15,7 +15,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // fakeSchtasks answers the schtasks calls AppTasks makes and keeps the

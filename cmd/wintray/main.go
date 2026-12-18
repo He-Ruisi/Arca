@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"wintray/internal/app"
+	"arca/internal/app"
 )
 
 func main() {

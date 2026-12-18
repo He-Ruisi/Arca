@@ -14,7 +14,7 @@ import (
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // Build a real Shell Link with the Windows COM implementation, not a parser

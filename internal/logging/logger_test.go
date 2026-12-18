@@ -20,7 +20,7 @@ func TestLoggerCloseIsIdempotentAndDoesNotReopen(t *testing.T) {
 	if err := logger.Close(); err != nil {
 		t.Fatal(err)
 	}
-	before, err := os.ReadFile(filepath.Join(dir, "wintray.log"))
+	before, err := os.ReadFile(filepath.Join(dir, "arca.log"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func TestLoggerCloseIsIdempotentAndDoesNotReopen(t *testing.T) {
 	if err := logger.Close(); err != nil {
 		t.Fatalf("second Close: %v", err)
 	}
-	after, err := os.ReadFile(filepath.Join(dir, "wintray.log"))
+	after, err := os.ReadFile(filepath.Join(dir, "arca.log"))
 	if err != nil || string(after) != string(before) {
 		t.Fatalf("logging after Close changed the file: %v", err)
 	}
@@ -79,14 +79,14 @@ func TestLoggersShareRotationWithoutHoldingFilesOpen(t *testing.T) {
 	first.Info(strings.Repeat("x", maxLogSize))
 	second.Info("written after another logger rotated")
 	first.Info("first logger also follows the current file")
-	current, err := os.ReadFile(filepath.Join(dir, "wintray.log"))
+	current, err := os.ReadFile(filepath.Join(dir, "arca.log"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(current) >= maxLogSize || !strings.Contains(string(current), "written after") || !strings.Contains(string(current), "first logger") {
 		t.Fatalf("loggers did not follow rotation: current size %d", len(current))
 	}
-	old, err := os.Stat(filepath.Join(dir, "wintray.log.old"))
+	old, err := os.Stat(filepath.Join(dir, "arca.log.old"))
 	if err != nil || old.Size() < maxLogSize {
 		t.Fatalf("shared log did not rotate: info=%v err=%v", old, err)
 	}
@@ -117,7 +117,7 @@ func TestLoggerConcurrentProcesses(t *testing.T) {
 			t.Fatalf("log helper failed: %v", err)
 		}
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "wintray.log"))
+	data, err := os.ReadFile(filepath.Join(dir, "arca.log"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,14 +163,14 @@ func TestLoggerRotatesOversizedFile(t *testing.T) {
 		t.Fatalf("Close() error = %v", err)
 	}
 
-	oldInfo, err := os.Stat(filepath.Join(dir, "wintray.log.old"))
+	oldInfo, err := os.Stat(filepath.Join(dir, "arca.log.old"))
 	if err != nil {
 		t.Fatalf("rotated log missing: %v", err)
 	}
 	if oldInfo.Size() <= maxLogSize {
 		t.Fatalf("rotated log size = %d, want more than %d", oldInfo.Size(), maxLogSize)
 	}
-	currentInfo, err := os.Stat(filepath.Join(dir, "wintray.log"))
+	currentInfo, err := os.Stat(filepath.Join(dir, "arca.log"))
 	if err != nil {
 		t.Fatalf("new log missing: %v", err)
 	}

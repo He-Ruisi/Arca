@@ -5,7 +5,7 @@ package ui
 import (
 	native "github.com/egoist/mygo/ui"
 	"testing"
-	"wintray/internal/i18n"
+	"arca/internal/i18n"
 )
 
 // Scroll only the target pane until the real control is fully visible.

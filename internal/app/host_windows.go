@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"github.com/lxn/walk"
-	"wintray/internal/config"
-	"wintray/internal/ipc"
-	"wintray/internal/logging"
-	"wintray/internal/orchestrator"
-	"wintray/internal/tray"
+	"arca/internal/config"
+	"arca/internal/ipc"
+	"arca/internal/logging"
+	"arca/internal/orchestrator"
+	"arca/internal/tray"
 )
 
 // A host process keeps retrying to place its icon for a while: right after
@@ -23,7 +23,7 @@ const (
 )
 
 func hostMutexName(pid uint32) string {
-	return fmt.Sprintf("WinTray_Host_%d", pid)
+	return fmt.Sprintf("Arca_Host_%d", pid)
 }
 
 // runHostMode retains compatibility with older --host invocations. New

@@ -5,9 +5,9 @@ package ui
 import (
 	native "github.com/egoist/mygo/ui"
 	"strconv"
-	"wintray/internal/i18n"
-	"wintray/internal/ui/kit"
-	"wintray/internal/ui/kit/icons"
+	"arca/internal/i18n"
+	"arca/internal/ui/kit"
+	"arca/internal/ui/kit/icons"
 )
 
 // Column widths, icon size and row spacing are shared across the interface.

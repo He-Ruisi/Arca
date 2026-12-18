@@ -3,7 +3,7 @@ package app
 import (
 	"testing"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestStartupPolicy_BackgroundLaunchStaysHiddenAndDoesNotSignal(t *testing.T) {

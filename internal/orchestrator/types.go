@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"wintray/internal/config"
-	"wintray/internal/startup"
+	"arca/internal/config"
+	"arca/internal/startup"
 )
 
 type ManagedWindowInfo struct {

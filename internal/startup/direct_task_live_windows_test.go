@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestConfiguredStartupLiveRoundTrip(t *testing.T) {

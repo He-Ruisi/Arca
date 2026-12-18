@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 const weChatLoginTimeout = 30 * time.Second

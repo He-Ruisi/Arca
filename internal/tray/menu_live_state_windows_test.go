@@ -10,8 +10,8 @@ import (
 	"unsafe"
 
 	"github.com/lxn/win"
-	"wintray/internal/i18n"
-	"wintray/internal/traybox"
+	"arca/internal/i18n"
+	"arca/internal/traybox"
 )
 
 // Windows owns highlight/check/default state. A timer must not treat those

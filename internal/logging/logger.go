@@ -23,7 +23,7 @@ func New(appDir string) (*Logger, error) {
 	if err := os.MkdirAll(appDir, 0o755); err != nil {
 		return nil, err
 	}
-	path := filepath.Join(appDir, "wintray.log")
+	path := filepath.Join(appDir, "arca.log")
 	lock, err := newLogFileLock(path)
 	if err != nil {
 		return nil, err
@@ -72,7 +72,7 @@ func (l *Logger) write(level, msg string) error {
 		// Keep the last failure observable through Close without recursive
 		// logging or an unbounded collection of errors on an unavailable disk.
 		l.lastErr = err
-		_, _ = fmt.Fprintf(os.Stderr, "WinTray log write failed: %v\n", err)
+		_, _ = fmt.Fprintf(os.Stderr, "Arca log write failed: %v\n", err)
 		return err
 	}
 	return nil

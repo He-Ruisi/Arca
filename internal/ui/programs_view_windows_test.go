@@ -5,7 +5,7 @@ package ui
 import (
 	"testing"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestStartModeChoiceRoundTrip(t *testing.T) {

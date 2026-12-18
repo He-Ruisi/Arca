@@ -11,9 +11,9 @@ import (
 
 	"github.com/lxn/walk"
 	"github.com/lxn/win"
-	"wintray/internal/branding"
-	"wintray/internal/i18n"
-	"wintray/internal/traybox"
+	"arca/internal/branding"
+	"arca/internal/i18n"
+	"arca/internal/traybox"
 )
 
 const (

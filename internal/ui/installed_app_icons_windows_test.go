@@ -13,8 +13,8 @@ import (
 	"time"
 
 	native "github.com/egoist/mygo/ui"
-	"wintray/internal/i18n"
-	"wintray/internal/shellapp"
+	"arca/internal/i18n"
+	"arca/internal/shellapp"
 )
 
 func TestInstalledAppsShowIconsBesideNames(t *testing.T) {

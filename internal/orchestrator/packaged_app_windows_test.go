@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestPackagedAppWindowKeepsFileAndPackageIdentity(t *testing.T) {

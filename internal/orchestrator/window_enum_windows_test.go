@@ -14,7 +14,7 @@ import (
 	"unsafe"
 
 	"github.com/lxn/win"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // A background launch reads titles from WinTray's own HWNDs. Reading an

@@ -6,9 +6,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"wintray/internal/ui/kit/design"
-	"wintray/internal/ui/kit/hint"
-	"wintray/internal/ui/kit/icons"
+	"arca/internal/ui/kit/design"
+	"arca/internal/ui/kit/hint"
+	"arca/internal/ui/kit/icons"
 )
 
 // Spacing and corner radii of settings pages, in DIPs. Rows inside a group

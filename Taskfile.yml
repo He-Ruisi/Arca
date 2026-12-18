@@ -1,0 +1,45 @@
+version: "3"
+
+env:
+  CGO_ENABLED: "0"
+
+tasks:
+  dev:
+    desc: Run Arca in development mode with console logs
+    cmds:
+      - go run ./cmd/wintray
+
+  build:
+    desc: Build Arca GUI binary (dist/Arca.exe)
+    cmds:
+      - powershell -NoProfile -Command "if (-not (Test-Path dist)) { New-Item -ItemType Directory dist | Out-Null }"
+      - go build -ldflags="-H=windowsgui" -o dist/Arca.exe ./cmd/wintray
+
+  build:debug:
+    desc: Build Arca binary with console output (dist/Arca-debug.exe)
+    cmds:
+      - powershell -NoProfile -Command "if (-not (Test-Path dist)) { New-Item -ItemType Directory dist | Out-Null }"
+      - go build -o dist/Arca-debug.exe ./cmd/wintray
+
+  run:
+    desc: Build and run Arca
+    deps:
+      - build
+    cmds:
+      - .\dist\Arca.exe
+
+  test:
+    desc: Run all Go unit tests
+    cmds:
+      - go test ./...
+
+  vet:
+    desc: Run go vet on all packages
+    cmds:
+      - go vet ./...
+
+  clean:
+    desc: Remove build output directory
+    cmds:
+      - powershell -NoProfile -Command "if (Test-Path dist) { Remove-Item -Recurse -Force dist }"
+

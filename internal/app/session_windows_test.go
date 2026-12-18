@@ -19,11 +19,11 @@ import (
 
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/config"
-	"wintray/internal/ipc"
-	"wintray/internal/logging"
-	"wintray/internal/orchestrator"
-	"wintray/internal/traybox"
+	"arca/internal/config"
+	"arca/internal/ipc"
+	"arca/internal/logging"
+	"arca/internal/orchestrator"
+	"arca/internal/traybox"
 )
 
 // These opt-in tests exercise the real session/message loop, processes and
@@ -58,7 +58,7 @@ func TestMainSessionHostingLifecycle(t *testing.T) {
 			}
 			t.Cleanup(func() {
 				if t.Failed() {
-					data, _ := os.ReadFile(filepath.Join(dir, "wintray.log"))
+					data, _ := os.ReadFile(filepath.Join(dir, "arca.log"))
 					t.Logf("session log:\n%s", data)
 				}
 			})
@@ -201,7 +201,7 @@ func TestMainSessionHostingLifecycle(t *testing.T) {
 				consoleWindows = append(consoleWindows, win.HWND(hwnd))
 			}
 			waitSessionCondition(t, "both hosted icons", func() bool {
-				data, _ := os.ReadFile(filepath.Join(dir, "wintray.log"))
+				data, _ := os.ReadFile(filepath.Join(dir, "arca.log"))
 				return strings.Count(string(data), "tray host: added ") == len(startedReleases)
 			})
 			if visibleSessionWindow(uint32(cmd.Process.Pid)) != 0 {
@@ -231,7 +231,7 @@ func TestMainSessionHostingLifecycle(t *testing.T) {
 						}
 					}
 					waitSessionCondition(t, "hosted programs ended", func() bool {
-						data, _ := os.ReadFile(filepath.Join(dir, "wintray.log"))
+						data, _ := os.ReadFile(filepath.Join(dir, "arca.log"))
 						return strings.Count(string(data), " exited") == 2
 					})
 					select {
@@ -313,7 +313,7 @@ func waitSessionCondition(t *testing.T, what string, condition func() bool) {
 
 func visibleSessionWindow(pid uint32) win.HWND {
 	for _, w := range orchestrator.NewWin32WindowEnumerator().EnumerateTopLevelWindows() {
-		if w.ProcessID == pid && w.Title == "WinTray" {
+		if w.ProcessID == pid && w.Title == "Arca" {
 			return win.HWND(w.Handle)
 		}
 	}

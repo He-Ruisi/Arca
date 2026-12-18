@@ -21,8 +21,8 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
-	"wintray/internal/config"
-	"wintray/internal/shellapp"
+	"arca/internal/config"
+	"arca/internal/shellapp"
 )
 
 // Helper flags mark the one-shot elevated instance that registers or removes a
@@ -177,7 +177,7 @@ func (t *AppTasks) Sync(settings config.Settings, allowElevated bool) error {
 		}
 		if pathCounts[strings.ToLower(filepath.Clean(app.Entry.ExePath))] > 1 || idCounts[strings.ToLower(app.Entry.ID)] > 1 {
 			err := t.releaseMigration(t.namePrefix+app.Entry.ID, state, allowElevated)
-			errs = append(errs, errors.Join(fmt.Errorf("%s: multiple WinTray entries share an executable or task identifier", app.Entry.Name), err))
+			errs = append(errs, errors.Join(fmt.Errorf("%s: multiple Arca entries share an executable or task identifier", app.Entry.Name), err))
 			continue
 		}
 		if err := t.syncPreservingStartup(app, inventory, state, allowElevated); err != nil {
@@ -353,7 +353,7 @@ func appTaskXML(userSID string, spec appTaskSpec) (string, string) {
 	return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Author>WinTray</Author>
+    <Author>Arca</Author>
     <Description>Starts ` + xmlText(spec.appName) + ` at logon. ` + fingerprint + `</Description>
   </RegistrationInfo>
 ` + body + `</Task>

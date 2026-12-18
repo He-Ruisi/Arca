@@ -4,7 +4,7 @@ package ui
 
 import (
 	native "github.com/egoist/mygo/ui"
-	"wintray/internal/ui/kit"
+	"arca/internal/ui/kit"
 )
 
 func nativePrimaryAction(c *native.Context, label string, icon *native.SVG) native.Element {

@@ -6,7 +6,7 @@ import (
 	native "github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestQQLoginWaitOptionAndSavedDelay(t *testing.T) {

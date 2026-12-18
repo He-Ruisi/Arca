@@ -18,8 +18,8 @@ import (
 
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/config"
-	"wintray/internal/ipc"
+	"arca/internal/config"
+	"arca/internal/ipc"
 )
 
 type sessionResources struct {
@@ -102,7 +102,7 @@ func TestSessionStartupAndMemory(t *testing.T) {
 			t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
 			pid := uint32(cmd.Process.Pid)
 			waitSessionCondition(t, "startup queue dispatch", func() bool {
-				data, _ := os.ReadFile(filepath.Join(dir, "wintray.log"))
+				data, _ := os.ReadFile(filepath.Join(dir, "arca.log"))
 				return strings.Contains(string(data), "autorun mode: run managed apps")
 			})
 			startupMS := float64(time.Since(started).Microseconds()) / 1000

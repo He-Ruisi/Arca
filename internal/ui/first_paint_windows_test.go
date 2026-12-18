@@ -12,7 +12,7 @@ import (
 
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // Check pixels presented by the native window, not CapturePage: CapturePage

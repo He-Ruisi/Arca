@@ -11,7 +11,7 @@ import (
 	"unsafe"
 
 	"github.com/lxn/win"
-	"wintray/internal/i18n"
+	"arca/internal/i18n"
 )
 
 // Exercise Windows' real modal menu loop, not a fabricated WM_MENURBUTTONUP.

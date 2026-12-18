@@ -7,7 +7,7 @@ import (
 	"unsafe"
 
 	"github.com/lxn/win"
-	"wintray/internal/traybox"
+	"arca/internal/traybox"
 )
 
 var procEnableMenuItem = menuUser32.NewProc("EnableMenuItem")

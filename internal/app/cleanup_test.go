@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestResetSettingsKeepsRecoveryListWhenReleaseFails(t *testing.T) {

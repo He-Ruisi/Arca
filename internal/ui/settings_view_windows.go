@@ -4,9 +4,9 @@ package ui
 
 import (
 	native "github.com/egoist/mygo/ui"
-	"wintray/internal/i18n"
-	"wintray/internal/ui/kit"
-	"wintray/internal/ui/kit/icons"
+	"arca/internal/i18n"
+	"arca/internal/ui/kit"
+	"arca/internal/ui/kit/icons"
 )
 
 // Settings use the shared page groups and setting rows. WinTray's own

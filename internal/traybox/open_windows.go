@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/lxn/win"
-	"wintray/internal/shellapp"
+	"arca/internal/shellapp"
 )
 
 // OpenIcon is the user-facing open gesture, distinct from raw native delivery.

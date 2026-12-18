@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // LaunchAppTaskNow tests the same registered action/principal used at logon.
@@ -49,7 +49,7 @@ func (t *AppTasks) launchNow(entry config.ManagedAppEntry) error {
 				continue
 			}
 			if len(task.Actions.Exec) != 1 || !strings.Contains(task.Registration.Description, "wintray-app-") {
-				return errors.New("registered WinTray task was edited outside WinTray; edit the program's settings to retry")
+				return errors.New("registered WinTray task was edited outside Arca; edit the program's settings to retry")
 			}
 			action := task.Actions.Exec[0]
 			matches := sameExecutablePath(action.Command, entry.ExePath)

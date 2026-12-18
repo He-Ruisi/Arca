@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	native "github.com/egoist/mygo/ui"
-	"wintray/internal/config"
-	"wintray/internal/i18n"
+	"arca/internal/config"
+	"arca/internal/i18n"
 )
 
 func TestNativeStartupModeReplacesSwitch(t *testing.T) {

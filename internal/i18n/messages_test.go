@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestScriptAssociationErrorGivesNextStep(t *testing.T) {

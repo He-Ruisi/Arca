@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	appDirName = "WinTray"
+	appDirName = "Arca"
 )
 
 func AppDirWithError() (string, error) {
@@ -33,7 +33,7 @@ func LogPathWithError() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "wintray.log"), nil
+	return filepath.Join(dir, "arca.log"), nil
 }
 
 func appDataBaseDir() (string, error) {

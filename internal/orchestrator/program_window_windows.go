@@ -12,9 +12,9 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-	"wintray/internal/config"
-	"wintray/internal/shellapp"
-	"wintray/internal/stringutil"
+	"arca/internal/config"
+	"arca/internal/shellapp"
+	"arca/internal/stringutil"
 )
 
 // Window-action errors distinguish an absent process/window from a foreground

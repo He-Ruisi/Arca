@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 	"unsafe"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 var weChatFixtureWindows startupFixture

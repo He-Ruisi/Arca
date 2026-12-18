@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestLaunchNowInTaskModeUsesRegisteredLaunchAndDoesNotRevealExistingApp(t *testing.T) {

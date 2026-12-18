@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"wintray/internal/shellapp"
+	"arca/internal/shellapp"
 
 	"golang.org/x/sys/windows/registry"
 )
@@ -90,7 +90,7 @@ func launchStartupRunFrom(keyPath, name, expectedExe string, launch func(string,
 	}
 	path, args, err := splitStartupCommandFor(command, expectedExe)
 	if errors.Is(err, errNotStartupTarget) {
-		return errors.New("startup Run target changed; save its WinTray settings again")
+		return errors.New("startup Run target changed; save its Arca settings again")
 	}
 	var ambiguous ambiguousStartupCommand
 	if errors.As(err, &ambiguous) {

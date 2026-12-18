@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	native "github.com/egoist/mygo/ui"
-	"wintray/internal/config"
-	"wintray/internal/i18n"
+	"arca/internal/config"
+	"arca/internal/i18n"
 )
 
 // Use the production view and real text shaping: a string appearing in the

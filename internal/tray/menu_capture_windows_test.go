@@ -15,7 +15,7 @@ import (
 	"unsafe"
 
 	"github.com/lxn/win"
-	"wintray/internal/traybox"
+	"arca/internal/traybox"
 )
 
 // Capture a real native menu with two separate program rows.

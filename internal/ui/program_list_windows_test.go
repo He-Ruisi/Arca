@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	native "github.com/egoist/mygo/ui"
-	"wintray/internal/i18n"
+	"arca/internal/i18n"
 )
 
 func TestNativeOrderSelectKeepsNormalSizeAndDropdownBehavior(t *testing.T) {

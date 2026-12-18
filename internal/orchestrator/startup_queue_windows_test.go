@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func queueTestEntry(t *testing.T, name string) config.ManagedAppEntry {

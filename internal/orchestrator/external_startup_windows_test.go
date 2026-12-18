@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func startupTestEntry(t *testing.T) config.ManagedAppEntry {

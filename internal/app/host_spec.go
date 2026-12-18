@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"wintray/internal/stringutil"
+	"arca/internal/stringutil"
 )
 
 // hostFlag marks a detached tray-host launch: "wintray.exe --host ...". The

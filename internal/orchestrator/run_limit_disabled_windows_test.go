@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // Use real, isolated processes with the same image name in different paths.

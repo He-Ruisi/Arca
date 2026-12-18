@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // A renamed administrator UI is a copy, not the separate service executable.

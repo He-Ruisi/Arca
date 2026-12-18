@@ -13,8 +13,8 @@ import (
 
 	"github.com/lxn/walk"
 	"github.com/lxn/win"
-	"wintray/internal/tray"
-	"wintray/internal/traybox"
+	"arca/internal/tray"
+	"arca/internal/traybox"
 )
 
 type hostedCollectionLogger struct{ t *testing.T }

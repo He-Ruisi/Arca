@@ -9,7 +9,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-	"wintray/internal/shellapp"
+	"arca/internal/shellapp"
 )
 
 var (

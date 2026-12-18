@@ -3,7 +3,7 @@ package i18n
 import (
 	"testing"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestStartupSummaryUsesModeInsteadOfRemovedSwitch(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"wintray/internal/shellapp"
+	"arca/internal/shellapp"
 )
 
 type Store struct {

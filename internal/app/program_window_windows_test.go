@@ -17,10 +17,10 @@ import (
 
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/config"
-	"wintray/internal/i18n"
-	"wintray/internal/ipc"
-	"wintray/internal/orchestrator"
+	"arca/internal/config"
+	"arca/internal/i18n"
+	"arca/internal/ipc"
+	"arca/internal/orchestrator"
 )
 
 // Exercise the actual UI action, taskbar and shutdown recovery using only an
@@ -84,7 +84,7 @@ func TestMainSessionNativeWindowActions(t *testing.T) {
 					<-done
 				}
 				if t.Failed() {
-					logs, _ := os.ReadFile(filepath.Join(dir, "wintray.log"))
+					logs, _ := os.ReadFile(filepath.Join(dir, "arca.log"))
 					t.Logf("session:\n%s\n%s", output.String(), logs)
 				}
 			})

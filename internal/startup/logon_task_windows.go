@@ -116,8 +116,8 @@ func logonTaskXML(userSID, exePath, args string) (string, string) {
 	return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Author>WinTray</Author>
-    <Description>Starts WinTray at logon. ` + fingerprint + `</Description>
+    <Author>Arca</Author>
+    <Description>Starts Arca at logon. ` + fingerprint + `</Description>
   </RegistrationInfo>
 ` + body + `</Task>
 `, fingerprint

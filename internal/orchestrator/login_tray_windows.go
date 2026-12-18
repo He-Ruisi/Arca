@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"golang.org/x/sys/windows"
 	"time"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func (s *Service) finishLoginToTray(ctx context.Context, entry config.ManagedAppEntry, opts startOptions, main HiddenWindow, code ResultCode) Result {

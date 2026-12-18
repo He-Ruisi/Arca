@@ -3,7 +3,7 @@ package app
 import (
 	"fmt"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // resetSettings must restore boxed icons before discarding their paths.

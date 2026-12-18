@@ -17,7 +17,7 @@ import (
 	"unsafe"
 
 	"github.com/lxn/win"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 type startupFixture struct {

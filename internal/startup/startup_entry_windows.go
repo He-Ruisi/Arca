@@ -70,9 +70,9 @@ type StartupCommandError struct {
 
 func (e *StartupCommandError) Error() string {
 	if e.Unquoted {
-		return e.Source + ": the original startup command is unquoted and its path contains spaces, so WinTray cannot identify it safely; quote the executable path of that startup entry"
+		return e.Source + ": the original startup command is unquoted and its path contains spaces, so Arca cannot identify it safely; quote the executable path of that startup entry"
 	}
-	return e.Source + ": the original startup command starts the program through another program, so WinTray cannot take it over safely; use another launch mode for this program"
+	return e.Source + ": the original startup command starts the program through another program, so Arca cannot take it over safely; use another launch mode for this program"
 }
 
 // ambiguousStartupCommand is the source-less form returned by

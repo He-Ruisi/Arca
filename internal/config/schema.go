@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"wintray/internal/shellapp"
+	"arca/internal/shellapp"
 )
 
 // MaxCloseDelaySeconds bounds how long a program may wait between its launch

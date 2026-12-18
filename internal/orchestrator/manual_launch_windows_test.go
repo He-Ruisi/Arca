@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestManualLaunchDoesNotWaitForScheduledStartup(t *testing.T) {

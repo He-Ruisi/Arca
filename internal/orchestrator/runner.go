@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
-	"wintray/internal/config"
-	"wintray/internal/shellapp"
+	"arca/internal/config"
+	"arca/internal/shellapp"
 )
 
 // launchMode selects how the new process gets (or does not get) a window.

@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	native "github.com/egoist/mygo/ui"
-	"wintray/internal/config"
-	"wintray/internal/i18n"
-	"wintray/internal/shellapp"
+	"arca/internal/config"
+	"arca/internal/i18n"
+	"arca/internal/shellapp"
 )
 
 func installedAppsFixture() *MainWindow {

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // The ordinary resident session has no automatic-exit work. Its periodic

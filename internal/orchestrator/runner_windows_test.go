@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // Existing process fixtures use the default directory unless a test explicitly

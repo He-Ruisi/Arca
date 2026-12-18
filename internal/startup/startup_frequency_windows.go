@@ -10,8 +10,8 @@ import (
 	"sort"
 	"strings"
 
-	"wintray/internal/config"
-	"wintray/internal/shellapp"
+	"arca/internal/config"
+	"arca/internal/shellapp"
 )
 
 // Native tasks keep their actions, conditions, other triggers and privileges.
@@ -114,7 +114,7 @@ func (t *AppTasks) verifyNativeTask(backup *nativeTaskBackup) error {
 	}
 	current := taskXMLText(out)
 	if !sameTaskXML(current, backup.Applied) && !sameTaskXML(current, backup.Before) {
-		return fmt.Errorf("original task %s changed outside WinTray; leaving it and its backup untouched", backup.Name)
+		return fmt.Errorf("original task %s changed outside Arca; leaving it and its backup untouched", backup.Name)
 	}
 	return nil
 }
@@ -217,7 +217,7 @@ func (t *AppTasks) frequencyTaskName(entry config.ManagedAppEntry) (string, erro
 			return "", err
 		}
 		if !sameTaskXML(taskXMLText(out), migration.NativeTask.Applied) {
-			return "", errors.New("original task no longer has WinTray's frequency control")
+			return "", errors.New("original task no longer has Arca's frequency control")
 		}
 	}
 	out, err := t.run("/Query", "/TN", name, "/XML")
@@ -250,7 +250,7 @@ func (t *AppTasks) frequencyTaskName(entry config.ManagedAppEntry) (string, erro
 	}
 	for _, entry := range entries {
 		if entry.enabled {
-			return "", errors.New("original startup was re-enabled outside WinTray; edit the program's settings to retry")
+			return "", errors.New("original startup was re-enabled outside Arca; edit the program's settings to retry")
 		}
 	}
 	return name, nil

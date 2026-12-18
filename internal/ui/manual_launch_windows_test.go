@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	native "github.com/egoist/mygo/ui"
-	"wintray/internal/config"
-	"wintray/internal/i18n"
+	"arca/internal/config"
+	"arca/internal/i18n"
 )
 
 // A launch belongs to its program, not to whichever row is selected while

@@ -6,7 +6,7 @@ import (
 	native "github.com/egoist/mygo/ui"
 	"path/filepath"
 	"testing"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // The option follows the executable, survives saving, and cannot act in hidden mode.

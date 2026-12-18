@@ -16,9 +16,9 @@ import (
 
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/config"
-	"wintray/internal/ipc"
-	"wintray/internal/orchestrator"
+	"arca/internal/config"
+	"arca/internal/ipc"
+	"arca/internal/orchestrator"
 )
 
 // Drive the real Launch Now callback through UI Automation. The session helper
@@ -103,7 +103,7 @@ func TestManualLaunchOnlyShowsFailures(t *testing.T) {
 				_ = cmd.Process.Kill()
 				<-done
 				if t.Failed() {
-					log, _ := os.ReadFile(filepath.Join(dir, "wintray.log"))
+					log, _ := os.ReadFile(filepath.Join(dir, "arca.log"))
 					t.Logf("session output:\n%s\nlog:\n%s", output.String(), log)
 				}
 			})
@@ -112,7 +112,7 @@ func TestManualLaunchOnlyShowsFailures(t *testing.T) {
 			waitSessionCondition(t, "settings window", func() bool { hwnd = visibleSessionWindow(uint32(cmd.Process.Pid)); return hwnd != 0 })
 			if tc.pending {
 				waitSessionCondition(t, "scheduled startup waiting", func() bool {
-					log, _ := os.ReadFile(filepath.Join(dir, "wintray.log"))
+					log, _ := os.ReadFile(filepath.Join(dir, "arca.log"))
 					return strings.Contains(string(log), "external startup owns launch: Scheduled launch fixture")
 				})
 				if err := sessionControlAction(hwnd, settings.ManagedApps[1].Name, 10010); err != nil {
@@ -163,7 +163,7 @@ func TestManualLaunchOnlyShowsFailures(t *testing.T) {
 					dialog = manualLaunchDialog(uint32(cmd.Process.Pid), hwnd)
 					return dialog != 0 && !win.IsWindowEnabled(hwnd)
 				})
-				log, err := os.ReadFile(filepath.Join(dir, "wintray.log"))
+				log, err := os.ReadFile(filepath.Join(dir, "arca.log"))
 				if err != nil || !strings.Contains(string(log), "launch now failed:") {
 					t.Fatalf("failure was not logged: %v\n%s", err, log)
 				}
@@ -172,7 +172,7 @@ func TestManualLaunchOnlyShowsFailures(t *testing.T) {
 				waitSessionCondition(t, "launch action restored after failure", func() bool { return sessionHasButton(hwnd, "立即启动") })
 			}
 			if tc.pending {
-				log, err := os.ReadFile(filepath.Join(dir, "wintray.log"))
+				log, err := os.ReadFile(filepath.Join(dir, "arca.log"))
 				if err != nil || strings.Contains(string(log), "managed summary:") {
 					t.Fatalf("scheduled startup ended before the manual launch: %v\n%s", err, log)
 				}

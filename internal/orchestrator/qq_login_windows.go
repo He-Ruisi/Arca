@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 	"unsafe"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 var errLoginProcessExited = errors.New("program exited before login and tray startup completed")

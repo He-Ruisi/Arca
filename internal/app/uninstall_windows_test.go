@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestPrepareUninstallRestoresStartupAndPreservesPortableSettings(t *testing.T) {
@@ -18,7 +18,7 @@ func TestPrepareUninstallRestoresStartupAndPreservesPortableSettings(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if path != filepath.Join(dir, "WinTray", "settings.json") {
+	if path != filepath.Join(dir, "Arca", "settings.json") {
 		t.Fatalf("changed shared settings path: %s", path)
 	}
 	settings := config.DefaultSettings()

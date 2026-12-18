@@ -10,7 +10,7 @@ package kit
 
 import (
 	"github.com/egoist/mygo/ui"
-	"wintray/internal/ui/kit/design"
+	"arca/internal/ui/kit/design"
 )
 
 // Shared surface roles are also used by the independent result window.

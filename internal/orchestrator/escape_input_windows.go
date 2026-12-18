@@ -10,7 +10,7 @@ import (
 	"time"
 	"unsafe"
 
-	"wintray/internal/shellapp"
+	"arca/internal/shellapp"
 )
 
 var (

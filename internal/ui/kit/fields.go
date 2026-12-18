@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"wintray/internal/ui/kit/icons"
+	"arca/internal/ui/kit/icons"
 )
 
 // SelectOption is one choice of Select or Segmented: the stored value and

@@ -14,10 +14,10 @@ import (
 	"github.com/lxn/walk"
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/branding"
-	"wintray/internal/i18n"
-	"wintray/internal/shellapp"
-	"wintray/internal/traybox"
+	"arca/internal/branding"
+	"arca/internal/i18n"
+	"arca/internal/shellapp"
+	"arca/internal/traybox"
 )
 
 // HostedWindow describes a program whose window WinTray keeps hidden on its

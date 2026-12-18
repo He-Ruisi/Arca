@@ -15,26 +15,26 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/lxn/walk"
-	"wintray/internal/config"
-	"wintray/internal/i18n"
-	"wintray/internal/ipc"
-	"wintray/internal/logging"
-	"wintray/internal/orchestrator"
-	"wintray/internal/startup"
-	"wintray/internal/tray"
-	"wintray/internal/traybox"
-	"wintray/internal/ui"
-	"wintray/internal/update"
-	"wintray/internal/version"
+	"arca/internal/config"
+	"arca/internal/i18n"
+	"arca/internal/ipc"
+	"arca/internal/logging"
+	"arca/internal/orchestrator"
+	"arca/internal/startup"
+	"arca/internal/tray"
+	"arca/internal/traybox"
+	"arca/internal/ui"
+	"arca/internal/update"
+	"arca/internal/version"
 )
 
 const (
-	appName            = "WinTray"
-	singleInstanceName = "WinTray_SingleInstance"
-	activationEvent    = "WinTray_ShowMainWindow"
+	appName            = "Arca"
+	singleInstanceName = "Arca_SingleInstance"
+	activationEvent    = "Arca_ShowMainWindow"
 	// readyMarker exists while a WinTray session is up and collecting tray
 	// icons. Program logon tasks wait for it before launching.
-	readyMarker = "WinTray_Ready"
+	readyMarker = "Arca_Ready"
 )
 
 // readyWait bounds a helper's lifetime; timeout is a reported startup failure.
@@ -179,7 +179,7 @@ func runMainSession(args []string, settings config.Settings, services sessionSer
 	started := time.Now()
 	store, logger := services.store, services.logger
 	defer logger.CaptureStandardLog()()
-	logger.Info(fmt.Sprintf("startup: WinTray %s", version.Number))
+	logger.Info(fmt.Sprintf("startup: Arca %s", version.Number))
 	enumerator := orchestrator.NewWin32WindowEnumerator()
 	manager := orchestrator.NewWin32WindowManager()
 	orch := orchestrator.NewService(enumerator, manager, logger)

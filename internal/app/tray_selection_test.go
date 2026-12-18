@@ -3,7 +3,7 @@ package app
 import (
 	"testing"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestTraySelectionChangeIsPerProgramAndSharesPhysicalIcon(t *testing.T) {

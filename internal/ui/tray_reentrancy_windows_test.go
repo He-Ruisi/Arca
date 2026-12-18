@@ -10,8 +10,8 @@ import (
 
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/config"
-	"wintray/internal/tray"
+	"arca/internal/config"
+	"arca/internal/tray"
 )
 
 // A second shell notification can arrive inside TrackPopupMenuEx's modal loop.

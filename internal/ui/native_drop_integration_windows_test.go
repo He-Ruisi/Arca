@@ -14,8 +14,8 @@ import (
 	native "github.com/egoist/mygo/ui"
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/config"
-	"wintray/internal/i18n"
+	"arca/internal/config"
+	"arca/internal/i18n"
 )
 
 // Exercise the real OLE target and rendered hit testing, without running the

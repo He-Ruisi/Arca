@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/lxn/win"
-	"wintray/internal/config"
-	"wintray/internal/tray"
-	"wintray/internal/traybox"
+	"arca/internal/config"
+	"arca/internal/tray"
+	"arca/internal/traybox"
 )
 
 // Tray menu order: run silently, exit, then collected icons when present.

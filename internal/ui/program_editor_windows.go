@@ -8,11 +8,11 @@ import (
 	native "github.com/egoist/mygo/ui"
 	"strconv"
 	"strings"
-	"wintray/internal/config"
-	"wintray/internal/i18n"
-	"wintray/internal/shellapp"
-	"wintray/internal/ui/kit"
-	"wintray/internal/ui/kit/icons"
+	"arca/internal/config"
+	"arca/internal/i18n"
+	"arca/internal/shellapp"
+	"arca/internal/ui/kit"
+	"arca/internal/ui/kit/icons"
 )
 
 // The editor groups settings by purpose. Each selected identity owns its

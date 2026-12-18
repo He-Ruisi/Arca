@@ -4,9 +4,9 @@ package app
 
 import (
 	"fmt"
-	"wintray/internal/config"
-	"wintray/internal/ipc"
-	"wintray/internal/startup"
+	"arca/internal/config"
+	"arca/internal/ipc"
+	"arca/internal/startup"
 )
 
 // prepareUninstall restores the startup entries owned by WinTray while keeping
@@ -16,7 +16,7 @@ func prepareUninstall(restorePrograms, removeLogon func() error) error {
 		return fmt.Errorf("restore program startup: %w", err)
 	}
 	if err := removeLogon(); err != nil {
-		return fmt.Errorf("remove WinTray startup: %w", err)
+		return fmt.Errorf("remove Arca startup: %w", err)
 	}
 	return nil
 }
@@ -28,7 +28,7 @@ func runPrepareUninstall() error {
 	}
 	defer instance.Close()
 	if running {
-		return fmt.Errorf("exit WinTray before uninstalling")
+		return fmt.Errorf("exit Arca before uninstalling")
 	}
 	tasks, err := startup.NewAppTasks()
 	if err != nil {

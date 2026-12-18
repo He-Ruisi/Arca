@@ -11,8 +11,8 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"wintray/internal/config"
-	"wintray/internal/stringutil"
+	"arca/internal/config"
+	"arca/internal/stringutil"
 )
 
 // RunLimitCheck is the outcome of one pass over scheduled run times.

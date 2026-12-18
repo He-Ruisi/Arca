@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func frequencySettings(t *testing.T, path string) config.Settings {

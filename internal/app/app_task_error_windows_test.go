@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"wintray/internal/i18n"
-	"wintray/internal/startup"
+	"arca/internal/i18n"
+	"arca/internal/startup"
 )
 
 func TestFormatAppTaskErrorLocalizesEveryRefusedCommand(t *testing.T) {

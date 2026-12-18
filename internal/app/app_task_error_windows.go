@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"wintray/internal/i18n"
-	"wintray/internal/startup"
+	"arca/internal/i18n"
+	"arca/internal/startup"
 )
 
 // formatAppTaskError renders a program task sync error for the user. Errors of

@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"wintray/internal/config"
-	"wintray/internal/shellapp"
+	"arca/internal/config"
+	"arca/internal/shellapp"
 )
 
 // traySelectionChange returns the settings with one program's tray icon

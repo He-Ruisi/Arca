@@ -3,8 +3,8 @@
 package app
 
 import (
-	"wintray/internal/config"
-	"wintray/internal/shellapp"
+	"arca/internal/config"
+	"arca/internal/shellapp"
 )
 
 func openProgramLocation(entry config.ManagedAppEntry, openFolder func(string) error) error {

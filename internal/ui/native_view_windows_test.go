@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"wintray/internal/config"
-	"wintray/internal/i18n"
+	"arca/internal/config"
+	"arca/internal/i18n"
 )
 
 func nativeProgramsFixture(count int) *MainWindow {

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"wintray/internal/ipc"
-	"wintray/internal/traybox"
+	"arca/internal/ipc"
+	"arca/internal/traybox"
 )
 
 func startupFixture(t *testing.T, setPaths func([]string) error) *trayStartup {

@@ -16,8 +16,8 @@ import (
 
 	native "github.com/egoist/mygo/ui"
 	"github.com/lxn/win"
-	"wintray/internal/config"
-	"wintray/internal/i18n"
+	"arca/internal/config"
+	"arca/internal/i18n"
 )
 
 // WinOne spacing uses independent scroll regions. Every control stays
@@ -161,7 +161,7 @@ func TestMainWindowRemembersSizeAcrossRestart(t *testing.T) {
 				time.Sleep(100 * time.Millisecond)
 				step(func() {
 					w.HideMainWindow()
-					if _, err := os.Stat(filepath.Join(os.Getenv("LOCALAPPDATA"), "WinTray", "window-state.json")); err != nil {
+					if _, err := os.Stat(filepath.Join(os.Getenv("LOCALAPPDATA"), "Arca", "window-state.json")); err != nil {
 						t.Errorf("window state not saved: %v", err)
 					}
 					w.ShowMainWindow()

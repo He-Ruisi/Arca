@@ -5,8 +5,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"wintray/internal/ui/kit/hint"
-	"wintray/internal/ui/kit/icons"
+	"arca/internal/ui/kit/hint"
+	"arca/internal/ui/kit/icons"
 )
 
 // Button is the ordinary action: MyGo's button with an optional icon

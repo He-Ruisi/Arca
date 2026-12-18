@@ -14,8 +14,8 @@ import (
 
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/executablecopy"
-	"wintray/internal/shellapp"
+	"arca/internal/executablecopy"
+	"arca/internal/shellapp"
 )
 
 // hwndMessage is HWND_MESSAGE: many tray icons belong to message-only windows.

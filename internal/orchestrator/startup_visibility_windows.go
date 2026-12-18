@@ -13,7 +13,7 @@ import (
 
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/shellapp"
+	"arca/internal/shellapp"
 )
 
 // startupVisibility is a short-lived, non-injected visual shield, not a

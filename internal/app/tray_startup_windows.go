@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"time"
 
-	"wintray/internal/ipc"
-	"wintray/internal/traybox"
+	"arca/internal/ipc"
+	"arca/internal/traybox"
 )
 
 // trayStartup couples collection with the logon-task marker. Both the initial

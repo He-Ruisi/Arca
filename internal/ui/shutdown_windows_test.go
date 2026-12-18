@@ -9,8 +9,8 @@ import (
 	"time"
 
 	native "github.com/egoist/mygo/ui"
-	"wintray/internal/config"
-	"wintray/internal/i18n"
+	"arca/internal/config"
+	"arca/internal/i18n"
 )
 
 func TestExitButtonPrecedesPendingSave(t *testing.T) {

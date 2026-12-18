@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func qqFixtureEntry(t *testing.T, mode string) (config.ManagedAppEntry, string) {

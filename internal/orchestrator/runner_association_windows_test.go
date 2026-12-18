@@ -19,7 +19,7 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // Override HKCR only in an isolated child. The test never changes the user's

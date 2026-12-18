@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"wintray/internal/version"
+	"arca/internal/version"
 )
 
 // Result describes the outcome of a single update check.
@@ -40,7 +40,7 @@ func checkAt(ctx context.Context, apiURL, current string) (Result, error) {
 		return Result{}, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "WinTray/"+version.Number)
+	req.Header.Set("User-Agent", "Arca/"+version.Number)
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

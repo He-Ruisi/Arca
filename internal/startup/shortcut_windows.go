@@ -150,7 +150,7 @@ func LaunchStartupShortcut(path, expectedExe string) error {
 	}
 	target, err := expandedPath(link.path)
 	if err != nil || !sameExecutablePath(target, expectedExe) {
-		return errors.New("startup shortcut target changed; save its WinTray settings again")
+		return errors.New("startup shortcut target changed; save its Arca settings again")
 	}
 	return shellLaunchOriginal(path, "", "", link.show)
 }

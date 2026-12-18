@@ -62,7 +62,7 @@ func TestStandardLogWriterReportsFailures(t *testing.T) {
 			if err := os.Remove(logger.path); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.Mkdir(filepath.Join(dir, "wintray.log"), 0700); err != nil {
+			if err := os.Mkdir(filepath.Join(dir, "arca.log"), 0700); err != nil {
 				t.Fatal(err)
 			}
 		}

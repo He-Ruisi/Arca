@@ -83,7 +83,7 @@ func newNativeBridge(selfPath string, broker win.HWND) (*nativeBridge, error) {
 		for _, name := range []string{bridgeExecutable, bridgeDLL} {
 			path := filepath.Join(n.dir, arch, name)
 			if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
-				return nil, fmt.Errorf("tray bridge component unavailable: %s (extract the complete WinTray package): %w", path, errors.Join(err, os.ErrNotExist))
+				return nil, fmt.Errorf("tray bridge component unavailable: %s (extract the complete Arca package): %w", path, errors.Join(err, os.ErrNotExist))
 			}
 		}
 	}
@@ -106,7 +106,7 @@ func (n *nativeBridge) cachedDLL(arch string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir := filepath.Join(cache, "WinTray", "TrayBridge", fmt.Sprintf("%x", sha256.Sum256(data)), arch)
+	dir := filepath.Join(cache, "Arca", "TrayBridge", fmt.Sprintf("%x", sha256.Sum256(data)), arch)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}

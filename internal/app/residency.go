@@ -1,6 +1,6 @@
 package app
 
-import "wintray/internal/config"
+import "arca/internal/config"
 
 // exitsAfterStartup reports whether an autorun session may end once managed
 // programs are handled. Boxed tray icons are reached through WinTray's own

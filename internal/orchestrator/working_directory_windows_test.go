@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestConfiguredProcessWorkingDirectory(t *testing.T) {

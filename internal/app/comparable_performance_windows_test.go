@@ -16,8 +16,8 @@ import (
 
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
-	"wintray/internal/config"
-	"wintray/internal/ipc"
+	"arca/internal/config"
+	"arca/internal/ipc"
 )
 
 // Run the exact same probe against both UI implementations. Keep readiness
@@ -59,7 +59,7 @@ func TestSessionComparablePerformance(t *testing.T) {
 				defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
 				pid := uint32(cmd.Process.Pid)
 				waitSessionCondition(t, "activation event", func() bool {
-					data, _ := os.ReadFile(filepath.Join(dir, "wintray.log"))
+					data, _ := os.ReadFile(filepath.Join(dir, "arca.log"))
 					return bytes.Contains(data, []byte("autorun mode: run managed apps"))
 				})
 				time.Sleep(time.Second)

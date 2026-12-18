@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"wintray/internal/config"
-	"wintray/internal/stringutil"
+	"arca/internal/config"
+	"arca/internal/stringutil"
 )
 
 func TestLaunchedHiddenConsoleRemainsRecoverableDuringCancellation(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // Optional real-runtime coverage uses a portable interpreter supplied by the

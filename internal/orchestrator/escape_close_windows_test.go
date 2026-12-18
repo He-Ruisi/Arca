@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/lxn/win"
-	"wintray/internal/config"
-	"wintray/internal/traybox"
+	"arca/internal/config"
+	"arca/internal/traybox"
 )
 
 func TestNativeCloseHonorsWindowCloseCapability(t *testing.T) {

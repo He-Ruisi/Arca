@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestRunningProcessStartsByPathPreservesUnicodeCaseMatching(t *testing.T) {

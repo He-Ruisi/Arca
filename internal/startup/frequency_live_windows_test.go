@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // Only isolated tasks and a harmless reporting executable are used. This proves

@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // logonTaskWaitMargin pads the wait for a task-launched program beyond its

@@ -17,7 +17,7 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
-	"wintray/internal/shellapp"
+	"arca/internal/shellapp"
 )
 
 // Task discovery is based on the action's executable and the interactive user,

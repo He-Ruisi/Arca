@@ -1,173 +1,51 @@
 <div align="center">
-  <img src="internal/branding/assets/logo.png" alt="WinTray 标志" width="88">
-  <h1>WinTray</h1>
-  <p>登录 Windows 后，按顺序启动程序，把窗口收进托盘。</p>
+  <img src="internal/branding/assets/logo.png" alt="Arca 标志" width="88">
+  <h1>Arca</h1>
+  <p>基于 WinTray 演进的轻量级原生 Windows 本地应用商店与极客工具中心。</p>
   <p>
     <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 和 11">
+    <img src="https://img.shields.io/badge/Go-Pure%20Go%20%2B%20MyGo-00ADD8" alt="Pure Go + MyGo">
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-238636" alt="MIT 许可证"></a>
   </p>
-  <p><a href="https://github.com/OUBIGFA/WinTray/releases/latest"><strong>下载最新版</strong></a> · 简体中文 · <a href="README.en.md">English</a></p>
+  <p>简体中文 · <a href="README.en.md">English (上游 WinTray 说明)</a></p>
 </div>
-
-## 界面预览
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <a href="image/01.png"><img src="image/01.png" alt="QQ 选择“收进托盘”，并开启“登录成功后收起”" width="100%"></a><br>
-      <strong>程序管理</strong>
-    </td>
-    <td align="center" width="50%">
-      <a href="image/02.png"><img src="image/02.png" alt="开机启动已开启，程序启动间隔为 3 秒" width="100%"></a><br>
-      <strong>启动设置</strong>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <a href="image/03.png"><img src="image/03.png" alt="同时勾选商店应用“计算器”和桌面程序“远程桌面连接”" width="100%"></a><br>
-      <strong>添加已安装应用</strong>
-    </td>
-    <td align="center" width="50%">
-      <a href="image/04.png"><img src="image/04.png" alt="文档备份脚本在登录 5 分钟后于后台运行，每天最多自动运行一次" width="100%"></a><br>
-      <strong>自定义时间</strong>
-    </td>
-  </tr>
-</table>
 
 ## 项目说明
 
-WinTray 是一款适用于 Windows 10 和 11 的启动管理工具。你可以在同一份列表里管理桌面程序、商店应用和脚本，分别设置启动时间、窗口显示方式和运行时长。
+**Arca** 基于开源项目 [WinTray](https://github.com/OUBIGFA/WinTray) 的纯 Go 原生框架演进，沿用 **Go + MyGo 原生绘制**技术栈（零 React、零 WebView），致力于将日常软件管理与极客工具集于一身：
 
-## 可以用来做什么
+1. **统一本地应用商店**：像逛应用商店一样管理注册表已安装程序、Microsoft Store (UWP) 应用，以及散落在硬盘各处的绿色便携 `.exe`。
+2. **Geek 级安全卸载器**：对标 Geek Uninstaller，支持卸载子进程树追踪、保守式残留扫描、一键强力清理，以及全流程“移入回收站”防误删保护。
+3. **运行态窗口与托盘托管**：完整继承 WinTray 的核心能力——支持程序启动编排、运行状态识别、窗口一键收入系统托盘、Win11 托盘图标收纳，以及程序退出时自动恢复所有隐藏窗口。
+4. **NirSoft 极客工具商店**：采用 Scoop 式纯元数据清单与官方直链按需下载，结合中文故障排查场景检索与杀软误报引导提示。
 
-- **错开启动时间**，先打开工作软件，几分钟后再运行备份脚本。
-- **保留登录窗口**，等你登录 QQ 或微信后再收起主窗口。
-- **在后台运行命令行程序**，需要时再打开窗口查看输出或输入命令。
-- 在 Windows 11 上 **集中管理托盘图标**，从 WinTray 菜单打开各个程序的右键菜单。
+## 技术栈亮点
 
-## 下载与上手
+- **100% 纯 Go 原生界面**：直接基于 `github.com/egoist/mygo`（`mygo/ui`）与自建 `internal/ui/kit` 组件库绘制，彻底告别浏览器套壳，启动迅速、内存占用低。
+- **纯 Go 构建（`CGO_ENABLED=0`）**：Go 主程序零 CGO 依赖，计划采用纯 Go SQLite 驱动 `modernc.org/sqlite` 持久化数据。
+- **数据分离与安全护栏**：机器扫描态与用户自定义配置分表保存，重扫不丢失重命名/分类/收藏；文件清理一律通过 Win32 回收站 API 移入回收站，并内置系统目录防误删黑名单。
 
-| 下载 | 打开方式 |
-| --- | --- |
-| [安装版 WinTray-Setup.exe](https://github.com/OUBIGFA/WinTray/releases/latest/download/WinTray-Setup.exe) | 运行安装程序，从开始菜单打开 WinTray |
-| [便携版 WinTray-Portable.zip](https://github.com/OUBIGFA/WinTray/releases/latest/download/WinTray-Portable.zip) | 解压全部文件，运行 `WinTray.exe` |
+## 开发路线图（Roadmap）
 
-在同一 Windows 账户下，安装版和便携版共用设置和日志。数据保存在 `%LOCALAPPDATA%\WinTray`。
+- **Milestone v0.1 — 本地应用商店 + Geek 安全卸载器**：注册表 / UWP / 绿色软件多源扫描、异步图标缓存、卡片启动与右键管理、Job Object 卸载追踪与回收站残留清理。
+- **Milestone v0.2 — 运行态窗口与托盘托管融合**：复用并整合 WinTray 的窗口托管、托盘收纳与启动规则，提供卡片运行状态指示与退出自动恢复兜底。
+- **Milestone v0.3 — NirSoft 极客工具商店**：引入纯元数据清单索引、中文场景搜索、按需直链下载解压与杀软风控提示。
 
-### 添加第一个程序
+> 详细需求请参见 [docs/PRD.md](docs/PRD.md)，开发与架构规范请参见 [AGENTS.md](AGENTS.md)。
 
-点击 WinTray 右上角的语言图标可切换中英文。
+## 开发与构建
 
-1. 在 **程序列表** 中点击 **已安装应用**。
-2. 搜索并勾选 **记事本**，点击 **添加所选应用**。如果列表里找不到应用，可用 **添加程序** 选择它的 `.exe` 文件。
-3. 在列表中选中 **记事本**，点击 **立即启动**。确认记事本窗口已打开。
+在 Windows 环境下，使用纯 Go 模式编译并运行基础测试：
 
-如果希望每次登录 Windows 时打开记事本，请在 **启动与计划** 中选择 **开机即启动**。确认 **设置 → 开机启动** 已开启，下次登录时检查记事本是否自动打开。
+```powershell
+$env:CGO_ENABLED = '0'
+go build ./cmd/wintray
+go test ./...
+```
 
-> WinTray 的 **开机启动** 默认开启。关闭后，WinTray 会暂停启动计划并恢复接管的自启项。
-
-## 按需使用
-
-### 选择启动方式
-
-在 **程序列表** 中选中程序，打开 **启动与计划**。点击 **立即启动** 可试用所选方式。
-
-| 启动方式 | 适用场景与效果 |
-| --- | --- |
-| **正常启动**（默认） | 沿用程序自己的自启设置。开启 **自定义时间** 后，WinTray 也会按计划启动它 |
-| **收进托盘** | 启动后收起窗口。普通桌面程序须支持关闭到托盘，否则可能退出 |
-| **后台启动** | 隐藏控制台或商店应用窗口。程序自行打开的图形窗口仍可能显示 |
-| **开机即启动** | 登录 Windows 时通过计划任务启动桌面程序或商店应用。已有任务沿用原权限和延迟 |
-
-### 登录 QQ 或微信后收起窗口
-
-- 使用 **QQ** 时，选中 `QQ.exe`，选择 **收进托盘**，开启 **登录成功后收起**。请在 QQ 中完成登录。
-- 使用 **微信** 时，选中 `Weixin.exe` 或 `WeChat.exe`，选择 **收进托盘**，开启 **微信自动登录**。WinTray 会点击登录按钮。需要扫码或手机确认时，请手动完成。
-
-这两个选项默认关闭。开启后，WinTray 会等到识别出主窗口再收起。其他程序可设置 **收起前等待（秒）**。等待时间从程序启动时算起，范围为 0–600 秒，默认 0 秒。
-
-### 登录 5 分钟后运行备份脚本
-
-1. 点击 **添加程序**，选择已有的备份脚本。
-2. 选中脚本，在 **启动与计划** 中选择 **后台启动**。
-3. 开启 **自定义时间**，将 **启动延迟（分钟）** 设为 `5`。
-4. 将 **自动退出（分钟）** 设为 `0`，让脚本自行结束。
-5. 若每天只需自动运行一次，开启 **限制自动运行次数**。将 **最近天数** 和 **最多运行次数** 都设为 `1`。
-
-修改数值后，按 `Enter` 或离开输入框即可保存。
-
-> **请在自动退出前保存工作。** 首次开启 **自定义时间** 时，**自动退出** 默认为 30 分钟，从程序启动时算起。到期后，WinTray 会结束程序及其子进程。手动启动的程序也受影响。
-
-<details>
-<summary>查看时间范围和计次规则</summary>
-
-- **启动延迟** 从登录 Windows 时算起。可设为 0–1440 分钟，默认 0 分钟。
-- **自动退出** 可设为 0–1440 分钟。设为 0 可取消时限。
-- **限制自动运行次数** 默认关闭。可设为最近 1–365 个自然日内最多运行 1–1000 次。天数包含今天，按电脑本地时间计算。重启后仍保留记录。
-- 手动启动和 **立即启动** 不计入次数。启用限制后，WinTray 会接管桌面程序的自启项。通过其他工具启动的脚本和商店应用自身的自启不受限制。
-
-</details>
-
-### 收纳已有的托盘图标
-
-Windows 11 支持收纳桌面程序和商店应用的托盘图标。
-
-1. 在 **程序列表** 中打开程序旁的 **收纳** 开关。
-2. 右键单击 WinTray 托盘图标，找到该程序。
-3. 单击程序图标打开窗口，或右键单击程序行打开它的托盘菜单。
-
-关闭 **收纳** 或退出 WinTray 可恢复原图标。
-
-### 管理程序和窗口
-
-<details>
-<summary>添加文件、设置参数或调整顺序</summary>
-
-- 将文件拖入 **程序列表**，或点击 **添加程序**。以管理员身份运行 WinTray 时，请用 **添加程序**。
-- 选中程序后，在 **程序信息** 中修改名称、启动参数和工作目录。工作目录留空时使用程序所在文件夹。商店应用的工作目录由 Windows 决定。
-- 要更换程序文件，将新文件拖到原路径前的文件夹图标上。点击该图标可打开文件所在位置。
-- 拖动程序行左侧的图标，或修改 **序号**。在 **设置 → 启动节奏** 中可调整 **启动间隔（秒）**。默认 3 秒，可设为 0–120 秒。间隔只适用于 WinTray 依次启动的程序。
-- 要移出列表，选中程序，点击 **删除** 并确认。程序文件会保留。
-
-</details>
-
-<details>
-<summary>查看后台输出或找回窗口</summary>
-
-- 选中运行中的程序，点击 **显示窗口** 或 **隐藏窗口**。直接关闭控制台可能结束程序。程序退出后，控制台输出会丢失。
-- 对命令行程序使用 **收进托盘** 时，单击 WinTray 为它创建的托盘图标可显示或隐藏窗口。
-- 程序窗口出现较慢时，在 **设置 → 启动节奏** 中调大 **窗口等待上限（秒）**。默认 10 秒，可设为 0–120 秒。
-- 选择 **后台静默运行** 后，重新打开 WinTray 即可找回主窗口。要查看日志，请在 **设置 → 故障排查 → 日志** 旁点击 **打开**。
-
-</details>
-
-## 注意
-
-### 运行脚本
-
-脚本可选 **正常启动** 或 **后台启动**。添加前，请确认脚本能单独运行。
-
-| 脚本 | 运行条件 |
-| --- | --- |
-| `.bat`、`.cmd` | Windows 命令提示符 |
-| `.ps1` | Windows PowerShell |
-| `.py`、`.pyw` | Windows 能找到对应的 `python.exe` 或 `pythonw.exe` |
-| `.ahk` | 已安装 AutoHotkey，双击脚本即可运行 |
-
-### 已有自启项
-
-选择 **开机即启动** 时，WinTray 优先沿用桌面程序原有的启动参数和权限。首次创建需要管理员权限的任务时，Windows 会请求确认。若恢复自启失败，请保留数据目录，按提示处理后重试。
-
-### 更新与卸载
-
-- **更新前**，选择 **退出 WinTray**。安装版运行新版安装程序。便携版将新版完整解压到原文件夹并覆盖旧文件。
-- **卸载安装版** 时，先退出 WinTray，再从开始菜单的 WinTray 文件夹中运行 **Uninstall**。
-- **移除便携版** 时，先关闭 **开机启动**，再退出 WinTray，将程序文件夹移入回收站。
-
-卸载会保留用户数据。如需清除数据，请在卸载前打开 **设置 → 故障排查**，在 **重置数据** 旁点击 **重置…**。确认后，WinTray 会永久删除设置和日志。
+如需构建 Windows 11 托盘图标收纳所需的独立原生辅助组件（`native/traybridge`），请参阅 [build/README.md](build/README.md) 与 [native/README.md](native/README.md)。
 
 ## 来源与许可
 
-[WinTray](https://github.com/OUBIGFA/WinTray) 由 OUBIGFA 开发，采用 [MIT 许可证](LICENSE)。
-
-界面使用 480 Design 设计的 Solar 线性图标，配色随主题调整。[图标来源与许可（CC BY 4.0）](internal/ui/icons/LICENSE.solar)
+- 本项目基于 [WinTray](https://github.com/OUBIGFA/WinTray) 开源代码演进，遵循 [MIT 许可证](LICENSE)。
+- 界面线性图标来源于 480 Design 设计的 Solar 图标集，遵循 CC BY 4.0 协议（[internal/ui/icons/LICENSE.solar](internal/ui/icons/LICENSE.solar)）。

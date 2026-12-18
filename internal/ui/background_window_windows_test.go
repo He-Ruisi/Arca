@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // A real mygo window, isolated from user settings and startup registration.

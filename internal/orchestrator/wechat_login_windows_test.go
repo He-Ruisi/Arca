@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 // Clicking only starts authentication. Only a same-process main window proves completion.

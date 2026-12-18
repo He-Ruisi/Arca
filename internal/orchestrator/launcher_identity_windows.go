@@ -11,7 +11,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-	"wintray/internal/executablecopy"
+	"arca/internal/executablecopy"
 )
 
 // executablePathsMatch recognizes recorded identical copies and signed

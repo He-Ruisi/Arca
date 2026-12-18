@@ -5,7 +5,7 @@ package ui
 import (
 	"time"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 type programStatus struct {

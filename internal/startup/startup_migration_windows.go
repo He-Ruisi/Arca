@@ -16,11 +16,11 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
-	"wintray/internal/config"
-	"wintray/internal/shellapp"
+	"arca/internal/config"
+	"arca/internal/shellapp"
 )
 
-var errApprovalChanged = errors.New("startup enable state changed outside WinTray; not overwriting it")
+var errApprovalChanged = errors.New("startup enable state changed outside Arca; not overwriting it")
 
 type approvalBackup struct {
 	Path     string        `json:"path"`
@@ -211,7 +211,7 @@ func usableStartupEntries(entries []startupEntry, previous appMigration) ([]star
 		return nil, errors.New("original startup entry was removed or changed executable; refusing a bare-executable fallback")
 	}
 	if len(usable) == 0 {
-		return nil, errors.New("no supported original startup entry found; enable the program's own startup first, or use WinTray's normal launch mode")
+		return nil, errors.New("no supported original startup entry found; enable the program's own startup first, or use Arca's normal launch mode")
 	}
 	return usable, nil
 }

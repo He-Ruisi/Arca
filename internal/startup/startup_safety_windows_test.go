@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"wintray/internal/config"
+	"arca/internal/config"
 )
 
 func TestIncompleteMigrationBackupIsNotTreatedAsEmptyState(t *testing.T) {
@@ -45,7 +45,7 @@ func TestDuplicateTaskIdentifiersOrExecutablesNeverRegister(t *testing.T) {
 			other.ExePath = `C:\Apps\Two.exe`
 		}
 		settings.ManagedApps = append(settings.ManagedApps, other)
-		if err := tasks.Sync(settings, false); err == nil || !strings.Contains(err.Error(), "multiple WinTray entries") {
+		if err := tasks.Sync(settings, false); err == nil || !strings.Contains(err.Error(), "multiple Arca entries") {
 			t.Fatalf("conflicting task settings accepted: %v", err)
 		}
 		if len(fake.callNames("/Create")) != 0 {
