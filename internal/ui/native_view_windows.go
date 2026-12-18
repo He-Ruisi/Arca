@@ -41,6 +41,7 @@ type desktopState struct {
 	split                 kit.SplitState
 	removeID              string
 	catalog               catalogState
+	workbench             workbenchState
 }
 
 func nativeAction(c *native.Context, label string, icon *native.SVG) native.Element {
@@ -78,6 +79,8 @@ func (w *MainWindow) nativeView(c *native.Context) {
 	w.nativeCatalogDirsModal(c, m)
 	w.nativeCatalogLeftoversModal(c, m)
 	w.nativeCatalogRemoveModal(c, m)
+	w.nativeWorkbenchWorkspaceModal(c, m)
+	w.nativeWorkbenchItemModal(c, m)
 	w.desktop.numberCommits = w.desktop.frameNumberCommits
 	// Read the footer's exit gesture before blur saves. Pointer-down moves
 	// focus first; do not block its matching click in a save/validation call.
@@ -154,6 +157,7 @@ func (w *MainWindow) nativePrograms(c *native.Context, m i18n.Messages) ([]strin
 			{Label: m.ProgramsTab, Icon: icons.List},
 			{Label: m.SettingsTab, Icon: icons.Settings},
 			{Label: m.CatalogTab, Icon: icons.WindowFrame},
+			{Label: m.WorkbenchTab, Icon: icons.Rocket},
 		}, func(apply func()) { w.commitNativeEdits(); apply() })
 		switch w.desktop.pageTab {
 		case 1:
@@ -161,6 +165,9 @@ func (w *MainWindow) nativePrograms(c *native.Context, m i18n.Messages) ([]strin
 			return
 		case 2:
 			w.nativeCatalog(c, m)
+			return
+		case 3:
+			w.nativeWorkbench(c, m)
 			return
 		}
 		native.Row(c).GapX(16).GapY(8).Wrap().AlignItems(native.Center).Children(func() {

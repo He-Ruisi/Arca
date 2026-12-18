@@ -45,6 +45,7 @@ type Callbacks struct {
 	OnRunSilently             func()
 	OnHideToTray              func()
 	Catalog                   *service.CatalogService
+	Workbench                 *service.WorkbenchService
 	Launcher                  *launcher.Service
 	Uninstaller               *uninstaller.Service
 }
@@ -359,6 +360,7 @@ func (w *MainWindow) HideMainWindow() {
 		window.Destroy()
 		w.desktop.icons = nil
 		w.clearCatalogIcons()
+		w.clearWorkbenchIcons()
 		w.desktop.numberCommits = nil
 		w.desktop.frameNumberCommits = nil
 		w.desktop.frameBlurCommits = nil

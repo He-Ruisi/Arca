@@ -276,6 +276,36 @@ type Messages struct {
 	CatalogPortableBody         string
 	CatalogPortableHideOnly     string
 	CatalogPortableRecycle      string
+	WorkbenchTab                string
+	WorkbenchWorkspaces         string
+	WorkbenchNewWorkspace       string
+	WorkbenchRenameWorkspace    string
+	WorkbenchDeleteWorkspace    string
+	WorkbenchWorkspaceName      string
+	WorkbenchAddItem            string
+	WorkbenchEditItem           string
+	WorkbenchSearchPlaceholder  string
+	WorkbenchEmpty              string
+	WorkbenchSendToWorkbench    string
+	WorkbenchSentToWorkbench    string
+	WorkbenchTypeApp            string
+	WorkbenchTypeURL            string
+	WorkbenchTypeFolder         string
+	WorkbenchItemType           string
+	WorkbenchItemName           string
+	WorkbenchItemDesc           string
+	WorkbenchItemCategory       string
+	WorkbenchItemTarget         string
+	WorkbenchItemArgs           string
+	WorkbenchItemAdmin          string
+	WorkbenchBrowseFile         string
+	WorkbenchBrowseFolder       string
+	WorkbenchDeleteItem         string
+	WorkbenchDefaultCategory     string
+	WorkbenchUnavailable         string
+	WorkbenchQuickAddPlaceholder string
+	WorkbenchQuickAddAction      string
+	WorkbenchDropHint            string
 }
 
 var zhCN = Messages{
@@ -541,6 +571,36 @@ var zhCN = Messages{
 	CatalogPortableBody:         "请选择绿色软件“%s”的移除方式",
 	CatalogPortableHideOnly:     "仅从列表隐藏",
 	CatalogPortableRecycle:      "移入回收站",
+	WorkbenchTab:                "工作台",
+	WorkbenchWorkspaces:         "工作区",
+	WorkbenchNewWorkspace:       "新建工作区",
+	WorkbenchRenameWorkspace:    "重命名工作区",
+	WorkbenchDeleteWorkspace:    "删除工作区",
+	WorkbenchWorkspaceName:      "工作区名称",
+	WorkbenchAddItem:            "添加快捷方式",
+	WorkbenchEditItem:           "编辑快捷方式",
+	WorkbenchSearchPlaceholder:  "搜索快捷方式名称、描述、分类或路径",
+	WorkbenchEmpty:              "当前工作区暂无快捷方式，点击“添加快捷方式”或从本地应用发送",
+	WorkbenchSendToWorkbench:    "发送到工作台",
+	WorkbenchSentToWorkbench:    "已发送到工作台",
+	WorkbenchTypeApp:            "应用",
+	WorkbenchTypeURL:            "网址",
+	WorkbenchTypeFolder:         "文件夹",
+	WorkbenchItemType:           "类型",
+	WorkbenchItemName:           "名称",
+	WorkbenchItemDesc:           "描述",
+	WorkbenchItemCategory:       "分类",
+	WorkbenchItemTarget:         "目标路径或网址",
+	WorkbenchItemArgs:           "启动参数（可选）",
+	WorkbenchItemAdmin:          "以管理员身份运行",
+	WorkbenchBrowseFile:         "选择程序…",
+	WorkbenchBrowseFolder:       "选择目录…",
+	WorkbenchDeleteItem:         "删除",
+	WorkbenchDefaultCategory:     "常用",
+	WorkbenchUnavailable:         "工作台尚未初始化",
+	WorkbenchQuickAddPlaceholder: "搜索快捷方式，或粘贴网址/路径回车添加",
+	WorkbenchQuickAddAction:      "快速添加",
+	WorkbenchDropHint:            "松手添加到当前工作区",
 }
 
 var enUS = Messages{
@@ -806,6 +866,36 @@ var enUS = Messages{
 	CatalogPortableBody:         "Choose how to remove portable app %s",
 	CatalogPortableHideOnly:     "Hide from list",
 	CatalogPortableRecycle:      "Move to Recycle Bin",
+	WorkbenchTab:                "Workbench",
+	WorkbenchWorkspaces:         "Workspaces",
+	WorkbenchNewWorkspace:       "New workspace",
+	WorkbenchRenameWorkspace:    "Rename workspace",
+	WorkbenchDeleteWorkspace:    "Delete workspace",
+	WorkbenchWorkspaceName:      "Workspace name",
+	WorkbenchAddItem:            "Add shortcut",
+	WorkbenchEditItem:           "Edit shortcut",
+	WorkbenchSearchPlaceholder:  "Search shortcuts by name, description, category or target",
+	WorkbenchEmpty:              "No shortcuts in this workspace yet; click Add shortcut to create one",
+	WorkbenchSendToWorkbench:    "Pin to Workbench",
+	WorkbenchSentToWorkbench:    "Pinned to Workbench",
+	WorkbenchTypeApp:            "App",
+	WorkbenchTypeURL:            "URL",
+	WorkbenchTypeFolder:         "Folder",
+	WorkbenchItemType:           "Type",
+	WorkbenchItemName:           "Name",
+	WorkbenchItemDesc:           "Description",
+	WorkbenchItemCategory:       "Category",
+	WorkbenchItemTarget:         "Target path or URL",
+	WorkbenchItemArgs:           "Launch arguments (optional)",
+	WorkbenchItemAdmin:          "Run as administrator",
+	WorkbenchBrowseFile:         "Browse file…",
+	WorkbenchBrowseFolder:       "Browse folder…",
+	WorkbenchDeleteItem:         "Delete",
+	WorkbenchDefaultCategory:     "常用",
+	WorkbenchUnavailable:         "Workbench is unavailable",
+	WorkbenchQuickAddPlaceholder: "Search shortcuts, or paste URL/path and press Enter",
+	WorkbenchQuickAddAction:      "Quick add",
+	WorkbenchDropHint:            "Drop to add to current workspace",
 }
 
 func Resolve(language string) Lang {

@@ -49,6 +49,16 @@
 
 ---
 
+## Milestone v0.1.5：工作台（多工作区快捷启动中心）
+- [x] **TW.1 工作区与快捷方式 SQLite 存储 (`docs/schema.sql`, `internal/store/workbench.go`)**
+  - 新增 `workspaces` 与 `workbench_items`（`ON DELETE CASCADE`）表及默认工作区种子数据。
+- [x] **TW.2 `WorkbenchService` 与异步图标/Favicon 缓存 (`internal/service/workbench.go`)**
+  - 支持应用、网址、文件夹三类快捷方式，支持拼音首字母检索、网址 Favicon 异步抓取与一键从「本地应用」发送至工作台。
+- [x] **TW.3 原生工作台界面 (`internal/ui/workbench_view_windows.go`)**
+  - 左侧工作区边栏（新建/重命名/删除）+ 右侧按分类分组展示图标、名称与描述，点击直接打开。
+
+---
+
 ## Milestone v0.2：运行态窗口与托盘托管（深度融合 WinTray 能力）
 - [ ] **T3.1 实时运行状态探测与卸载前联动**
   - 后台枚举可见桌面窗口与进程，在应用列表/卡片显示“运行中”状态标记，新增「运行中」筛选视图；卸载前检测占用进程并支持一键关闭。

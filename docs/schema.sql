@@ -163,3 +163,34 @@ SELECT
 FROM scanned_apps s
 LEFT JOIN user_overrides u ON s.app_id = u.app_id
 WHERE s.is_missing = 0;
+
+-- 9. 工作台工作区表（支持建立多工作区）
+CREATE TABLE IF NOT EXISTS workspaces (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 100,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT OR IGNORE INTO workspaces (id, name, sort_order) VALUES
+    ('default', '默认工作区', 10);
+
+-- 10. 工作台快捷方式条目表（应用 / 网址 / 文件夹）
+CREATE TABLE IF NOT EXISTS workbench_items (
+    id              TEXT PRIMARY KEY,
+    workspace_id    TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    category        TEXT NOT NULL DEFAULT '常用',
+    item_type       TEXT NOT NULL,                 -- 'app' | 'url' | 'folder'
+    name            TEXT NOT NULL,
+    description     TEXT NOT NULL DEFAULT '',
+    target          TEXT NOT NULL,
+    args            TEXT NOT NULL DEFAULT '',
+    working_dir     TEXT NOT NULL DEFAULT '',
+    app_id          TEXT NOT NULL DEFAULT '',
+    icon_cache_file TEXT NOT NULL DEFAULT '',
+    run_as_admin    INTEGER NOT NULL DEFAULT 0,
+    sort_order      INTEGER NOT NULL DEFAULT 100,
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_workbench_items_ws ON workbench_items(workspace_id, category, sort_order);

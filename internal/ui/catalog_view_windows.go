@@ -408,6 +408,11 @@ func (w *MainWindow) nativeCatalogDetail(c *native.Context, m i18n.Messages) {
 					if kit.Button(c, managedLabel, icons.Add, false).Disabled(inManaged || app.ExePath == "").Clicked() {
 						w.addCatalogAppToManaged(app)
 					}
+					if w.callbacks.Workbench != nil && app.ExePath != "" {
+						if kit.Button(c, m.WorkbenchSendToWorkbench, icons.Rocket, false).Clicked() {
+							w.sendCatalogAppToWorkbench(app)
+						}
+					}
 					hideLabel := m.CatalogHide
 					if app.IsHidden {
 						hideLabel = m.CatalogUnhide

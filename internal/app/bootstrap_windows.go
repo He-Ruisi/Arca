@@ -114,6 +114,7 @@ func Run(args []string) int {
 	}
 
 	var catalogSvc *service.CatalogService
+	var workbenchSvc *service.WorkbenchService
 	var launcherSvc *launcher.Service
 	var uninstallerSvc *uninstaller.Service
 	catalogStore, catalogErr := catalogdb.OpenDefault()
@@ -121,10 +122,16 @@ func Run(args []string) int {
 		logger.Warn(fmt.Sprintf("open catalog store failed: %v", catalogErr))
 	} else {
 		defer func() { _ = catalogStore.Close() }()
+		iconDir := filepath.Join(appDir, "icons")
+		shellLauncher := win32.NewShellLauncher()
+		iconExtractor := win32.NewIconExtractor()
+		peInspector := win32.NewPEInspector()
 		catalogSvc = service.NewCatalogService(catalogStore, win32.NewRegistryScanner())
 		catalogSvc.SetUWPScanner(scanner.NewUWPScanner())
-		catalogSvc.SetEnrichers(filepath.Join(appDir, "icons"), win32.NewIconExtractor(), win32.NewPEInspector())
-		launcherSvc = launcher.NewService(win32.NewShellLauncher(), catalogStore)
+		catalogSvc.SetEnrichers(iconDir, iconExtractor, peInspector)
+		workbenchSvc = service.NewWorkbenchService(catalogStore, shellLauncher, iconExtractor, iconDir)
+		workbenchSvc.SetPEInspector(peInspector)
+		launcherSvc = launcher.NewService(shellLauncher, catalogStore)
 		uninstallerSvc = uninstaller.NewService(win32.NewUninstallRunner(), win32.NewRecycleBin(), catalogStore)
 	}
 
@@ -145,7 +152,7 @@ func Run(args []string) int {
 		appTaskWorker.Wait()
 	}()
 	return runMainSession(args, settings, sessionServices{
-		store: store, logger: logger, catalog: catalogSvc, launcher: launcherSvc, uninstaller: uninstallerSvc, activationName: activationEvent, readyName: readyMarker,
+		store: store, logger: logger, catalog: catalogSvc, workbench: workbenchSvc, launcher: launcherSvc, uninstaller: uninstallerSvc, activationName: activationEvent, readyName: readyMarker,
 		beginExit:     deadline.start,
 		setRunAtLogon: logon.Request,
 		syncAppTasks: func(r appTaskSyncRequest) {
@@ -186,6 +193,7 @@ type sessionServices struct {
 	store             *config.Store
 	logger            *logging.Logger
 	catalog           *service.CatalogService
+	workbench         *service.WorkbenchService
 	launcher          *launcher.Service
 	uninstaller       *uninstaller.Service
 	activationName    string
@@ -473,6 +481,7 @@ func runMainSession(args []string, settings config.Settings, services sessionSer
 	}
 	mainWindow, err = createMainWindow(settings, ui.Callbacks{
 		Catalog:     services.catalog,
+		Workbench:   services.workbench,
 		Launcher:    services.launcher,
 		Uninstaller: services.uninstaller,
 		OnSave: func(s config.Settings) {
