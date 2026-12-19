@@ -21,6 +21,7 @@ import (
 	"arca/internal/ipc"
 	"arca/internal/launcher"
 	"arca/internal/logging"
+	"arca/internal/nirsoft"
 	"arca/internal/orchestrator"
 	"arca/internal/scanner"
 	"arca/internal/service"
@@ -115,6 +116,8 @@ func Run(args []string) int {
 
 	var catalogSvc *service.CatalogService
 	var workbenchSvc *service.WorkbenchService
+	var runtimeSvc *service.RuntimeService
+	var nirsoftSvc *nirsoft.Service
 	var launcherSvc *launcher.Service
 	var uninstallerSvc *uninstaller.Service
 	catalogStore, catalogErr := catalogdb.OpenDefault()
@@ -126,13 +129,21 @@ func Run(args []string) int {
 		shellLauncher := win32.NewShellLauncher()
 		iconExtractor := win32.NewIconExtractor()
 		peInspector := win32.NewPEInspector()
+		uninstallRunner := win32.NewUninstallRunner()
+		recycleBin := win32.NewRecycleBin()
 		catalogSvc = service.NewCatalogService(catalogStore, win32.NewRegistryScanner())
 		catalogSvc.SetUWPScanner(scanner.NewUWPScanner())
 		catalogSvc.SetEnrichers(iconDir, iconExtractor, peInspector)
 		workbenchSvc = service.NewWorkbenchService(catalogStore, shellLauncher, iconExtractor, iconDir)
 		workbenchSvc.SetPEInspector(peInspector)
+		runtimeSvc = service.NewRuntimeService(win32.NewWindowController(), uninstallRunner, catalogStore)
+		if ns, nsErr := nirsoft.NewService(catalogStore, shellLauncher, iconExtractor, recycleBin, filepath.Join(appDir, "nirsoft"), iconDir); nsErr != nil {
+			logger.Warn(fmt.Sprintf("init nirsoft store failed: %v", nsErr))
+		} else {
+			nirsoftSvc = ns
+		}
 		launcherSvc = launcher.NewService(shellLauncher, catalogStore)
-		uninstallerSvc = uninstaller.NewService(win32.NewUninstallRunner(), win32.NewRecycleBin(), catalogStore)
+		uninstallerSvc = uninstaller.NewService(uninstallRunner, recycleBin, catalogStore)
 	}
 
 	registrar := startup.NewRegistrar(appName)
@@ -152,7 +163,7 @@ func Run(args []string) int {
 		appTaskWorker.Wait()
 	}()
 	return runMainSession(args, settings, sessionServices{
-		store: store, logger: logger, catalog: catalogSvc, workbench: workbenchSvc, launcher: launcherSvc, uninstaller: uninstallerSvc, activationName: activationEvent, readyName: readyMarker,
+		store: store, logger: logger, catalog: catalogSvc, workbench: workbenchSvc, runtime: runtimeSvc, nirsoft: nirsoftSvc, launcher: launcherSvc, uninstaller: uninstallerSvc, activationName: activationEvent, readyName: readyMarker,
 		beginExit:     deadline.start,
 		setRunAtLogon: logon.Request,
 		syncAppTasks: func(r appTaskSyncRequest) {
@@ -194,6 +205,8 @@ type sessionServices struct {
 	logger            *logging.Logger
 	catalog           *service.CatalogService
 	workbench         *service.WorkbenchService
+	runtime           *service.RuntimeService
+	nirsoft           *nirsoft.Service
 	launcher          *launcher.Service
 	uninstaller       *uninstaller.Service
 	activationName    string
@@ -232,6 +245,7 @@ func runMainSession(args []string, settings config.Settings, services sessionSer
 	state.settingsOpen = shouldShowMainWindowForSettings(args, settings)
 	quitting := false
 	defer func() {
+		mygo.GlobalShortcut.UnregisterAll()
 		cancelLaunches()
 		// Release existing windows before waiting for workers: a blocked
 		// worker must not keep already-hosted programs hidden until timeout.
@@ -482,6 +496,8 @@ func runMainSession(args []string, settings config.Settings, services sessionSer
 	mainWindow, err = createMainWindow(settings, ui.Callbacks{
 		Catalog:     services.catalog,
 		Workbench:   services.workbench,
+		Runtime:     services.runtime,
+		NirSoft:     services.nirsoft,
 		Launcher:    services.launcher,
 		Uninstaller: services.uninstaller,
 		OnSave: func(s config.Settings) {
@@ -763,6 +779,38 @@ func runMainSession(args []string, settings config.Settings, services sessionSer
 	startupFailed := false
 	mainWindow.OnStarting(func() {
 		logger.Info(fmt.Sprintf("startup: message window ready after %s (settings=%t)", time.Since(started).Round(time.Millisecond), state.settingsOpen))
+		if services.runtime != nil {
+			services.runtime.SetHideToTrayHandler(func(w win32.RunningWindow) error {
+				return handOffToHost(tray.HostedWindow{
+					Name:      w.Title,
+					ExePath:   w.ExePath,
+					Handle:    w.HWND,
+					ProcessID: w.PID,
+				})
+			})
+			if err := mygo.GlobalShortcut.Register("Alt+Shift+A", func() {
+				mainWindow.Synchronize(func() {
+					if mainWindow.IsVisible() {
+						state.settingsOpen = false
+						mainWindow.HideMainWindow()
+						applyResidency()
+					} else {
+						openSettings()
+					}
+				})
+			}); err != nil {
+				logger.Warn(fmt.Sprintf("register hotkey Alt+Shift+A failed: %v", err))
+			}
+			if err := mygo.GlobalShortcut.Register("Alt+Shift+H", func() {
+				go func() {
+					if err := services.runtime.HideForegroundToTray(); err != nil {
+						logger.Warn(fmt.Sprintf("hotkey hide foreground failed: %v", err))
+					}
+				}()
+			}); err != nil {
+				logger.Warn(fmt.Sprintf("register hotkey Alt+Shift+H failed: %v", err))
+			}
+		}
 		if err = createTray(); err != nil {
 			if !state.autorun {
 				startupFailed = true

@@ -22,6 +22,7 @@ import (
 	"arca/internal/ui/kit"
 	"arca/internal/ui/kit/icons"
 	"arca/internal/uninstaller"
+	"arca/internal/win32"
 )
 
 type catalogEditState struct {
@@ -65,6 +66,7 @@ type catalogState struct {
 	sourceFilter   string
 	categoryFilter string
 	onlyFavorites  bool
+	onlyRunning    bool
 	showHidden     bool
 	sortBy         string
 	apps           []model.MergedApp
@@ -137,8 +139,13 @@ func (w *MainWindow) loadCatalogAsync(autoScanIfEmpty bool) {
 		SearchQuery:   cat.query,
 		SortBy:        model.AppSort(cat.sortBy),
 	}
+	onlyRunning := cat.onlyRunning
+	runtimeSvc := w.callbacks.Runtime
 	go func() {
 		ctx := context.Background()
+		if runtimeSvc != nil {
+			runtimeSvc.Refresh()
+		}
 		cats, catErr := svc.ListCategories(ctx)
 		apps, err := svc.ListApps(ctx, filter)
 		if err == nil && autoScanIfEmpty && len(apps) == 0 && filter.SourceType == "all" && strings.TrimSpace(filter.SearchQuery) == "" {
@@ -147,6 +154,15 @@ func (w *MainWindow) loadCatalogAsync(autoScanIfEmpty bool) {
 			} else {
 				apps, err = svc.ListApps(ctx, filter)
 			}
+		}
+		if err == nil && onlyRunning && runtimeSvc != nil {
+			var filtered []model.MergedApp
+			for _, app := range apps {
+				if _, ok := runtimeSvc.MatchApp(app.ExePath); ok {
+					filtered = append(filtered, app)
+				}
+			}
+			apps = filtered
 		}
 		w.Synchronize(func() {
 			state := &w.desktop.catalog
@@ -248,6 +264,11 @@ func (w *MainWindow) nativeCatalog(c *native.Context, m i18n.Messages) {
 		if native.Checkbox(c, &cat.onlyFavorites, m.CatalogOnlyFavorites).Changed() {
 			w.loadCatalogAsync(false)
 		}
+		if w.callbacks.Runtime != nil {
+			if native.Checkbox(c, &cat.onlyRunning, m.CatalogOnlyRunning).Changed() {
+				w.loadCatalogAsync(false)
+			}
+		}
 		if native.Checkbox(c, &cat.showHidden, m.CatalogShowHidden).Changed() {
 			w.loadCatalogAsync(false)
 		}
@@ -334,6 +355,11 @@ func (w *MainWindow) nativeCatalogList(c *native.Context, m i18n.Messages) {
 				if app.IsFavorite {
 					kit.Badge(c, "★", kit.ToneWarning)
 				}
+				if w.callbacks.Runtime != nil {
+					if _, running := w.callbacks.Runtime.MatchApp(app.ExePath); running {
+						kit.Badge(c, m.CatalogRunningBadge, kit.ToneSuccess)
+					}
+				}
 				label, tone := catalogSourceBadge(m, app.SourceType)
 				kit.Badge(c, label, tone)
 			})
@@ -352,6 +378,11 @@ func (w *MainWindow) nativeCatalogDetail(c *native.Context, m i18n.Messages) {
 	}
 	app := cat.apps[cat.selected]
 	inManaged := w.isAppInManagedList(app.ExePath)
+	var runningWin bool
+	var rwInfo win32.RunningWindow
+	if w.callbacks.Runtime != nil {
+		rwInfo, runningWin = w.callbacks.Runtime.MatchApp(app.ExePath)
+	}
 
 	native.Scroll(c).Fill().Padding(16, 20).Children(func() {
 		native.Column(c).FillWidth().Gap(kit.GroupGap).Children(func() {
@@ -363,6 +394,9 @@ func (w *MainWindow) nativeCatalogDetail(c *native.Context, m i18n.Messages) {
 						native.Icon(c, icons.WindowFrame).Size(36, 36).Shrink(0).TextColor(c.Theme().TextMuted)
 					}
 					kit.Heading(c, app.DisplayName).Grow(1).Shrink(1).MinWidth(0)
+					if runningWin {
+						kit.Badge(c, m.CatalogRunningBadge, kit.ToneSuccess)
+					}
 					label, tone := catalogSourceBadge(m, app.SourceType)
 					kit.Badge(c, label, tone)
 					if app.CategoryID != "" {
@@ -379,6 +413,18 @@ func (w *MainWindow) nativeCatalogDetail(c *native.Context, m i18n.Messages) {
 					}
 					if kit.Button(c, m.CatalogRunAsAdmin, icons.Rocket, false).Disabled(!canLaunch || app.SourceType == "uwp").Clicked() {
 						w.launchCatalogApp(app, true)
+					}
+					if runningWin && w.callbacks.Runtime != nil {
+						if kit.Button(c, m.CatalogHideToTray, icons.Minimize, false).Clicked() {
+							w.hideRunningAppToTray(rwInfo)
+						}
+						topLabel := m.CatalogToggleTopMost
+						if rwInfo.AlwaysOnTop {
+							topLabel = m.CatalogUnpinTopMost
+						}
+						if kit.Button(c, topLabel, icons.WindowFrame, false).Clicked() {
+							w.toggleRunningAppTopMost(rwInfo.HWND)
+						}
 					}
 					locTarget := app.ExePath
 					if locTarget == "" || app.SourceType == "uwp" {
@@ -966,6 +1012,16 @@ func (w *MainWindow) startCatalogUninstall(app model.MergedApp) {
 	if svc == nil || w.desktop.catalog.uninstalling {
 		return
 	}
+	if w.callbacks.Runtime != nil {
+		w.callbacks.Runtime.Refresh()
+		if _, running := w.callbacks.Runtime.MatchApp(app.ExePath); running {
+			m := i18n.For(w.settings.Language)
+			if !w.Confirm(m.CatalogRunningUninstallTitle, fmt.Sprintf(m.CatalogRunningUninstallBody, app.DisplayName)) {
+				return
+			}
+			_, _ = w.callbacks.Runtime.CloseAppProcesses(app)
+		}
+	}
 	w.desktop.catalog.uninstalling = true
 	w.desktop.catalog.statusError = ""
 	go func() {
@@ -1153,6 +1209,42 @@ func (w *MainWindow) executePortableRecycle() {
 			w.desktop.catalog.remove.open = false
 			if err != nil {
 				w.desktop.catalog.statusError = err.Error()
+			}
+			w.loadCatalogAsync(false)
+		})
+	}()
+}
+
+func (w *MainWindow) hideRunningAppToTray(rw win32.RunningWindow) {
+	svc := w.callbacks.Runtime
+	if svc == nil {
+		return
+	}
+	w.desktop.catalog.statusError = ""
+	go func() {
+		err := svc.HideWindowToTray(rw)
+		w.Synchronize(func() {
+			if err != nil {
+				w.desktop.catalog.statusError = err.Error()
+				return
+			}
+			w.loadCatalogAsync(false)
+		})
+	}()
+}
+
+func (w *MainWindow) toggleRunningAppTopMost(hwnd uintptr) {
+	svc := w.callbacks.Runtime
+	if svc == nil {
+		return
+	}
+	w.desktop.catalog.statusError = ""
+	go func() {
+		_, err := svc.ToggleAlwaysOnTop(hwnd)
+		w.Synchronize(func() {
+			if err != nil {
+				w.desktop.catalog.statusError = err.Error()
+				return
 			}
 			w.loadCatalogAsync(false)
 		})

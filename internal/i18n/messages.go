@@ -306,6 +306,33 @@ type Messages struct {
 	WorkbenchQuickAddPlaceholder string
 	WorkbenchQuickAddAction      string
 	WorkbenchDropHint            string
+	CatalogOnlyRunning           string
+	CatalogRunningBadge          string
+	CatalogHideToTray            string
+	CatalogToggleTopMost         string
+	CatalogUnpinTopMost          string
+	CatalogRunningUninstallTitle string
+	CatalogRunningUninstallBody  string
+	NirSoftTab                   string
+	NirSoftSearchPlaceholder     string
+	NirSoftCategoryAll           string
+	NirSoftCopyDir               string
+	NirSoftCopiedDir             string
+	NirSoftGet                   string
+	NirSoftDownloading           string
+	NirSoftUpdate                string
+	NirSoftInstalled             string
+	NirSoftHasUpdate             string
+	NirSoftAVBadge               string
+	NirSoftTagsLabel             string
+	NirSoftSourceURL             string
+	NirSoftAVModalTitle          string
+	NirSoftAVModalBody           string
+	NirSoftAVContinue            string
+	NirSoftUnavailable           string
+	NirSoftEmpty                 string
+	NirSoftSelectHint            string
+	NirSoftCount                 string
 }
 
 var zhCN = Messages{
@@ -601,6 +628,33 @@ var zhCN = Messages{
 	WorkbenchQuickAddPlaceholder: "搜索快捷方式，或粘贴网址/路径回车添加",
 	WorkbenchQuickAddAction:      "快速添加",
 	WorkbenchDropHint:            "松手添加到当前工作区",
+	CatalogOnlyRunning:           "仅运行中",
+	CatalogRunningBadge:          "运行中",
+	CatalogHideToTray:            "收入托盘",
+	CatalogToggleTopMost:         "置顶",
+	CatalogUnpinTopMost:          "取消置顶",
+	CatalogRunningUninstallTitle: "应用正在运行",
+	CatalogRunningUninstallBody:  "检测到“%s”正在运行，是否先结束进程再继续卸载？",
+	NirSoftTab:                   "极客库",
+	NirSoftSearchPlaceholder:     "按中文故障场景搜索（如：看端口、蓝屏、右键卡顿）",
+	NirSoftCategoryAll:           "全部分类",
+	NirSoftCopyDir:               "复制受管目录",
+	NirSoftCopiedDir:             "已复制目录路径",
+	NirSoftGet:                   "获取",
+	NirSoftDownloading:           "下载解压中…",
+	NirSoftUpdate:                "更新",
+	NirSoftInstalled:             "已获取",
+	NirSoftHasUpdate:             "可更新",
+	NirSoftAVBadge:               "易被杀软拦截",
+	NirSoftTagsLabel:             "适用场景",
+	NirSoftSourceURL:             "官方直链",
+	NirSoftAVModalTitle:          "杀软误报安全提示",
+	NirSoftAVModalBody:           "“%s”属于密码恢复/系统取证类工具，Windows Defender 或部分杀毒软件可能误报拦截\r\n建议先复制下方受管目录路径添加到排除项后再下载",
+	NirSoftAVContinue:            "继续从官网下载",
+	NirSoftUnavailable:           "NirSoft 极客库尚未初始化",
+	NirSoftEmpty:                 "未匹配到相关极客工具",
+	NirSoftSelectHint:            "选择一个工具查看详情与场景标签",
+	NirSoftCount:                 "%d 款工具",
 }
 
 var enUS = Messages{
@@ -896,6 +950,33 @@ var enUS = Messages{
 	WorkbenchQuickAddPlaceholder: "Search shortcuts, or paste URL/path and press Enter",
 	WorkbenchQuickAddAction:      "Quick add",
 	WorkbenchDropHint:            "Drop to add to current workspace",
+	CatalogOnlyRunning:           "Running",
+	CatalogRunningBadge:          "Running",
+	CatalogHideToTray:            "Hide to tray",
+	CatalogToggleTopMost:         "Pin on top",
+	CatalogUnpinTopMost:          "Unpin",
+	CatalogRunningUninstallTitle: "App is running",
+	CatalogRunningUninstallBody:  "%s is currently running; close its processes before uninstalling?",
+	NirSoftTab:                   "Geek Store",
+	NirSoftSearchPlaceholder:     "Search by troubleshooting scenario, tool name or tag",
+	NirSoftCategoryAll:           "All categories",
+	NirSoftCopyDir:               "Copy managed folder",
+	NirSoftCopiedDir:             "Folder path copied",
+	NirSoftGet:                   "Get",
+	NirSoftDownloading:           "Downloading…",
+	NirSoftUpdate:                "Update",
+	NirSoftInstalled:             "Installed",
+	NirSoftHasUpdate:             "Update ready",
+	NirSoftAVBadge:               "AV sensitive",
+	NirSoftTagsLabel:             "Scenarios",
+	NirSoftSourceURL:             "Official URL",
+	NirSoftAVModalTitle:          "Antivirus False-Positive Notice",
+	NirSoftAVModalBody:           "%s is a password recovery or forensic utility that Windows Defender may flag\r\nCopy the managed folder path below into your Defender exclusions before downloading",
+	NirSoftAVContinue:            "Download from nirsoft.net",
+	NirSoftUnavailable:           "NirSoft Geek Store is unavailable",
+	NirSoftEmpty:                 "No matching utilities found",
+	NirSoftSelectHint:            "Select a utility to view details and scenario tags",
+	NirSoftCount:                 "%d tools",
 }
 
 func Resolve(language string) Lang {

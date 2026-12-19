@@ -42,6 +42,7 @@ type desktopState struct {
 	removeID              string
 	catalog               catalogState
 	workbench             workbenchState
+	nirsoft               nirsoftState
 }
 
 func nativeAction(c *native.Context, label string, icon *native.SVG) native.Element {
@@ -81,6 +82,7 @@ func (w *MainWindow) nativeView(c *native.Context) {
 	w.nativeCatalogRemoveModal(c, m)
 	w.nativeWorkbenchWorkspaceModal(c, m)
 	w.nativeWorkbenchItemModal(c, m)
+	w.nativeNirSoftAVModal(c, m)
 	w.desktop.numberCommits = w.desktop.frameNumberCommits
 	// Read the footer's exit gesture before blur saves. Pointer-down moves
 	// focus first; do not block its matching click in a save/validation call.
@@ -158,6 +160,7 @@ func (w *MainWindow) nativePrograms(c *native.Context, m i18n.Messages) ([]strin
 			{Label: m.SettingsTab, Icon: icons.Settings},
 			{Label: m.CatalogTab, Icon: icons.WindowFrame},
 			{Label: m.WorkbenchTab, Icon: icons.Rocket},
+			{Label: m.NirSoftTab, Icon: icons.Stopwatch},
 		}, func(apply func()) { w.commitNativeEdits(); apply() })
 		switch w.desktop.pageTab {
 		case 1:
@@ -168,6 +171,9 @@ func (w *MainWindow) nativePrograms(c *native.Context, m i18n.Messages) ([]strin
 			return
 		case 3:
 			w.nativeWorkbench(c, m)
+			return
+		case 4:
+			w.nativeNirSoft(c, m)
 			return
 		}
 		native.Row(c).GapX(16).GapY(8).Wrap().AlignItems(native.Center).Children(func() {

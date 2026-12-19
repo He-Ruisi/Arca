@@ -21,6 +21,7 @@ import (
 	"arca/internal/config"
 	"arca/internal/i18n"
 	"arca/internal/launcher"
+	"arca/internal/nirsoft"
 	"arca/internal/service"
 	"arca/internal/shellapp"
 	"arca/internal/uninstaller"
@@ -46,6 +47,8 @@ type Callbacks struct {
 	OnHideToTray              func()
 	Catalog                   *service.CatalogService
 	Workbench                 *service.WorkbenchService
+	Runtime                   *service.RuntimeService
+	NirSoft                   *nirsoft.Service
 	Launcher                  *launcher.Service
 	Uninstaller               *uninstaller.Service
 }
@@ -361,6 +364,7 @@ func (w *MainWindow) HideMainWindow() {
 		w.desktop.icons = nil
 		w.clearCatalogIcons()
 		w.clearWorkbenchIcons()
+		w.clearNirSoftIcons()
 		w.desktop.numberCommits = nil
 		w.desktop.frameNumberCommits = nil
 		w.desktop.frameBlurCommits = nil
@@ -390,6 +394,9 @@ func (w *MainWindow) RequestExplicitClose() {
 
 // Native is exclusively the never-shown owner of native tray menus/icons.
 func (w *MainWindow) Native() *walk.MainWindow { return w.mw }
+func (w *MainWindow) IsVisible() bool {
+	return w.desktop.window != nil && w.desktop.window.IsVisible()
+}
 func (w *MainWindow) SetEnabled(on bool) {
 	if w.desktop.window != nil {
 		win.EnableWindow(win.HWND(w.desktop.window.NativeHandle()), on)

@@ -79,8 +79,12 @@ func (w *MainWindow) loadWorkbenchAsync() {
 	wb.statusError = ""
 	activeID := wb.activeWorkspaceID
 	query := wb.query
+	runtimeSvc := w.callbacks.Runtime
 	go func() {
 		ctx := context.Background()
+		if runtimeSvc != nil {
+			runtimeSvc.Refresh()
+		}
 		workspaces, err := svc.ListWorkspaces(ctx)
 		if err == nil && len(workspaces) > 0 {
 			found := false
@@ -332,6 +336,11 @@ func (w *MainWindow) nativeWorkbenchTile(c *native.Context, m i18n.Messages, ite
 							Children(func() {
 								native.Icon(c, badgeIcon).Size(11, 11).TextColor(t.Accent)
 							})
+					}
+					if item.ItemType == model.ItemTypeApp && w.callbacks.Runtime != nil {
+						if _, running := w.callbacks.Runtime.MatchApp(item.Target); running {
+							native.Box(c).Absolute().Left(2).Top(2).Size(8, 8).Radius(kit.PillRadius).Background(t.Success)
+						}
 					}
 				})
 				native.Text(c, item.Name).FillWidth().FontSize(kit.CaptionSize(c)).SingleLine().Ellipsis("…").TextAlign(native.Center)
