@@ -20,7 +20,9 @@ func nativeProgramsFixture(count int) *MainWindow {
 	for i := 0; i < count; i++ {
 		settings.ManagedApps = append(settings.ManagedApps, config.ManagedAppEntry{ID: fmt.Sprint(i), Name: fmt.Sprintf("Program %03d", i), ExePath: fmt.Sprintf(`C:\WinTray-test\app%d.exe`, i), RunOnStartup: true, TrayBehavior: config.TrayBehavior{AutoMinimizeAndHideOnLaunch: true}, Schedule: config.Schedule{AutoExitMinutes: 30, FrequencyDays: 1, FrequencyRuns: 1}})
 	}
-	return &MainWindow{settings: settings}
+	w := &MainWindow{settings: settings}
+	w.desktop.pageTab = pagePrograms
+	return w
 }
 
 // Scrolling may move program rows, never the toolbar, editor or footer.
@@ -163,7 +165,8 @@ func TestNativeBlankListClickClearsSelection(t *testing.T) {
 	if err := tt.Click("Program 000"); err != nil {
 		t.Fatal(err)
 	}
-	tt.ClickAt(180, 650)
+	row, _ := tt.Find("Program 000")
+	tt.ClickAt(row.X+row.W/2, 650)
 	if w.desktop.selected != -1 {
 		t.Fatal("blank list click kept the editor selected")
 	}
@@ -193,7 +196,8 @@ func TestNativeUnselectedEditorShowsSelectionPrompt(t *testing.T) {
 					if err := tt.Click("Program 000"); err != nil {
 						t.Fatal(err)
 					}
-					tt.ClickAt(180, 650)
+					row, _ := tt.Find("Program 000")
+					tt.ClickAt(row.X+row.W/2, 650)
 				}
 				before := slices.Clone(w.settings.ManagedApps)
 				saves = 0
@@ -439,6 +443,7 @@ func TestNativeFullPagesFitWithoutPageScroll(t *testing.T) {
 func TestNativePagesKeepExistingActions(t *testing.T) {
 	settings := config.DefaultSettings()
 	w := &MainWindow{settings: settings}
+	w.desktop.pageTab = pagePrograms
 	tt := native.NewTester(w.nativeView, 1200, 850)
 	m := i18n.For("zh-CN")
 	for _, label := range []string{m.AddProgram, m.SettingsTab, m.ExitApp, m.RunSilently} {

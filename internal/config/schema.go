@@ -211,6 +211,7 @@ func WaitForLoginBeforeTray(entry ManagedAppEntry) bool {
 type Settings struct {
 	SchemaVersion                 int               `json:"schemaVersion"`
 	Language                      string            `json:"language"`
+	Theme                         string            `json:"theme,omitempty"`
 	RunAtLogon                    bool              `json:"runAtLogon"`
 	StartMinimizedToTray          bool              `json:"startMinimizedToTray"`
 	ExitAfterManagedAppsCompleted bool              `json:"exitAfterManagedAppsCompleted"`

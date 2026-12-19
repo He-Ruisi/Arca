@@ -20,6 +20,15 @@ import (
 	"arca/internal/ui/kit"
 	"arca/internal/ui/kit/icons"
 	"arca/internal/version"
+	"arca/internal/win32"
+)
+
+const (
+	pageWorkbench = 0
+	pageCatalog   = 1
+	pagePrograms  = 2
+	pageNirSoft   = 3
+	pageSettings  = 4
 )
 
 type desktopState struct {
@@ -40,6 +49,11 @@ type desktopState struct {
 	detailFor             string
 	split                 kit.SplitState
 	removeID              string
+	sidebarCollapsed      bool
+	sidebarWorkspacesOpen bool
+	deviceModel           string
+	deviceCPU             string
+	deviceLoaded          bool
 	catalog               catalogState
 	workbench             workbenchState
 	nirsoft               nirsoftState
@@ -49,10 +63,17 @@ func nativeAction(c *native.Context, label string, icon *native.SVG) native.Elem
 	return kit.Button(c, strings.TrimPrefix(label, "← "), icon, false).Label(label)
 }
 
-// The list and inspector scroll independently, as in WinOne. Page tabs and
-// the application footer stay fixed while either pane moves.
+// The sidebar stays fixed while the active page scrolls inside the right pane.
+// Page header and application footer stay anchored around the content area.
 func (w *MainWindow) nativeView(c *native.Context) {
-	c.SetTheme(kit.Theme(c.Preferences(), c.Theme().Dark))
+	dark := c.Theme().Dark
+	switch w.settings.Theme {
+	case "dark":
+		dark = true
+	case "light":
+		dark = false
+	}
+	c.SetTheme(kit.Theme(c.Preferences(), dark))
 	w.desktop.frameNumberCommits = nil
 	w.desktop.frameBlurCommits = nil
 	w.desktop.exitPressed = false
@@ -61,6 +82,13 @@ func (w *MainWindow) nativeView(c *native.Context) {
 		w.desktop.selected = -1
 		w.resetNativeList(0)
 		w.desktop.split.Percent = 40
+		w.desktop.sidebarWorkspacesOpen = true
+	}
+	if !w.desktop.deviceLoaded {
+		w.desktop.deviceLoaded = true
+		info := win32.ReadDeviceInfo()
+		w.desktop.deviceModel = info.Model
+		w.desktop.deviceCPU = info.CPU
 	}
 	if count := len(w.settings.ManagedApps); len(w.desktop.orderOptions) != count {
 		w.desktop.orderOptions = make([]string, count)
@@ -70,11 +98,14 @@ func (w *MainWindow) nativeView(c *native.Context) {
 	}
 	m := i18n.For(w.settings.Language)
 	var dropped, replacement []string
-	native.Column(c).Fill().Children(func() {
-		w.nativeHeader(c, m)
-		dropped, replacement = w.nativePrograms(c, m)
-		native.Box(c).FillWidth().Height(1).Background(kit.Colors(c).Hairline)
-		w.nativeFooter(c, m)
+	native.Row(c).Fill().Children(func() {
+		w.nativeSidebar(c, m)
+		native.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
+			w.nativeHeader(c, m)
+			dropped, replacement = w.nativePageContent(c, m)
+			native.Box(c).FillWidth().Height(1).Background(kit.Colors(c).Hairline)
+			w.nativeFooter(c, m)
+		})
 	})
 	w.nativeCatalogEditModal(c, m)
 	w.nativeCatalogDirsModal(c, m)
@@ -103,13 +134,63 @@ func (w *MainWindow) nativeView(c *native.Context) {
 	}
 }
 
+func (w *MainWindow) nativeHeaderTitleAndBadge(m i18n.Messages) (string, string) {
+	switch w.desktop.pageTab {
+	case pageWorkbench:
+		title := m.WorkbenchTab
+		for _, ws := range w.desktop.workbench.workspaces {
+			if ws.ID == w.desktop.workbench.activeWorkspaceID {
+				title = ws.Name
+				break
+			}
+		}
+		return title, fmt.Sprintf(m.HeaderItemCount, len(w.desktop.workbench.items))
+	case pageCatalog:
+		return m.CatalogTab, fmt.Sprintf(m.HeaderItemCount, len(w.desktop.catalog.apps))
+	case pagePrograms:
+		return m.ManagedListTitle, fmt.Sprintf(m.ManagedProgramCount, len(w.settings.ManagedApps))
+	case pageNirSoft:
+		return m.NirSoftTab, fmt.Sprintf(m.NirSoftCount, len(w.desktop.nirsoft.tools))
+	case pageSettings:
+		return m.SettingsTab, ""
+	default:
+		return m.WorkbenchTab, ""
+	}
+}
+
 func (w *MainWindow) nativeHeader(c *native.Context, m i18n.Messages) {
-	native.Row(c).Padding(12, 24).Gap(12).AlignItems(native.Center).Children(func() {
-		kit.Title(c, m.ManagedListTitle)
-		kit.Badge(c, fmt.Sprintf(m.ManagedProgramCount, len(w.settings.ManagedApps)), kit.ToneNeutral)
+	title, badge := w.nativeHeaderTitleAndBadge(m)
+	native.Row(c).Padding(12, 20).Gap(12).AlignItems(native.Center).Children(func() {
+		kit.Title(c, title)
+		if badge != "" {
+			kit.Badge(c, badge, kit.ToneNeutral)
+		}
 		native.Spacer(c)
 		native.Toolbar(c, func() {
 			t := c.Theme()
+			themeIcon := icons.Moon
+			if t.Dark {
+				themeIcon = icons.Sun
+			}
+			themeBtn := native.ButtonBase(c).Size(kit.ControlHeight, kit.ControlHeight).Radius(kit.ItemRadius).
+				Justify(native.Center).AlignItems(native.Center).TextColor(t.Text).
+				Label(m.ThemeToggleLabel).Tooltip(m.ThemeToggleHint)
+			if themeBtn.Pressed() {
+				themeBtn.Background(t.SurfacePressed)
+			} else if themeBtn.Hovered() {
+				themeBtn.Background(t.SurfaceHover)
+			}
+			if themeBtn.Children(func() {
+				native.Icon(c, themeIcon).Size(20, 20)
+			}).Clicked() {
+				if t.Dark {
+					w.settings.Theme = "light"
+				} else {
+					w.settings.Theme = "dark"
+				}
+				w.save()
+			}
+
 			button := native.ButtonBase(c).Size(kit.ControlHeight, kit.ControlHeight).Radius(kit.ItemRadius).
 				Justify(native.Center).AlignItems(native.Center).TextColor(t.Text).
 				Label(m.LanguageLabel).Tooltip(m.SwitchLanguageHint)
@@ -123,7 +204,284 @@ func (w *MainWindow) nativeHeader(c *native.Context, m i18n.Messages) {
 			}).Clicked() {
 				w.nativeSwitchLanguage()
 			}
-		}).Padding(0).Gap(8).Justify(native.End)
+		}).Padding(0).Gap(6).Justify(native.End)
+	})
+}
+
+func (w *MainWindow) nativeSidebar(c *native.Context, m i18n.Messages) {
+	p, t := kit.Colors(c), c.Theme()
+	collapsed := w.desktop.sidebarCollapsed
+	var width float32 = 216
+	if collapsed {
+		width = 64
+	}
+	w.ensureWorkbenchInitialized()
+
+	native.Column(c).Width(width).FillHeight().Shrink(0).
+		Background(p.Sidebar).BorderWidth(0, 1, 0, 0).BorderColor(p.Hairline).Children(func() {
+		// Top row: collapse/expand toggle
+		topAlign := native.Start
+		if collapsed {
+			topAlign = native.Center
+		}
+		native.Row(c).FillWidth().Padding(10, 10, 6, 10).Justify(topAlign).AlignItems(native.Center).Children(func() {
+			toggle := native.ButtonBase(c).Size(36, 36).Radius(kit.ItemRadius).
+				Justify(native.Center).AlignItems(native.Center).TextColor(t.Text).
+				Label(m.SidebarToggleLabel).Tooltip(m.SidebarToggleHint)
+			if toggle.Pressed() {
+				toggle.Background(t.SurfacePressed)
+			} else if toggle.Hovered() {
+				toggle.Background(t.SurfaceHover)
+			}
+			if toggle.Children(func() {
+				native.Icon(c, icons.Sidebar).Size(20, 20)
+			}).Clicked() {
+				w.desktop.sidebarCollapsed = !w.desktop.sidebarCollapsed
+			}
+		})
+
+		// Primary navigation list
+		native.Scroll(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
+			navPadX := float32(10)
+			if collapsed {
+				navPadX = 8
+			}
+			native.Column(c).FillWidth().Padding(4, navPadX, 8, navPadX).Gap(4).Children(func() {
+				renderNavItem := func(tab int, label string, icon *native.SVG, trailing func()) {
+					active := w.desktop.pageTab == tab
+					if collapsed {
+						item := native.ButtonBase(c).Size(44, 40).Radius(10).
+							AlignItems(native.Center).Justify(native.Center).
+							Label(label).Tooltip(label)
+						if active {
+							item.Background(p.Selected).TextColor(t.Text)
+						} else if item.Pressed() {
+							item.Background(t.SurfacePressed).TextColor(t.Text)
+						} else if item.Hovered() {
+							item.Background(t.SurfaceHover).TextColor(t.Text)
+						} else {
+							item.TextColor(t.TextMuted)
+						}
+						if item.Children(func() {
+							if active {
+								native.Box(c).Absolute().Left(0).Top(11).Width(3).Height(18).Radius(2).Background(t.Success)
+							}
+							native.Icon(c, icon).Size(20, 20)
+						}).Clicked() {
+							w.commitNativeEdits()
+							w.desktop.pageTab = tab
+						}
+						return
+					}
+
+					row := native.Row(c).FillWidth().MinHeight(38).Radius(10).AlignItems(native.Center)
+					if active {
+						row.Background(p.Selected)
+					} else if row.Hovered() {
+						row.Background(t.SurfaceHover)
+					}
+					row.Children(func() {
+						if active {
+							native.Box(c).Width(3).Height(18).Radius(2).Background(t.Success).Shrink(0)
+						}
+						btn := native.ButtonBase(c).Grow(1).Shrink(1).MinWidth(0).MinHeight(38).
+							Padding(0, 8, 0, 10).Gap(10).Radius(10).
+							Justify(native.Start).AlignItems(native.Center).Label(label)
+						if active {
+							btn.TextColor(t.Text)
+						} else {
+							btn.TextColor(t.TextMuted)
+						}
+						if btn.Children(func() {
+							native.Icon(c, icon).Size(18, 18).Shrink(0)
+							text := native.Text(c, label).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+							if active {
+								text.FontWeight(600).TextColor(t.Text)
+							}
+						}).Clicked() {
+							w.commitNativeEdits()
+							w.desktop.pageTab = tab
+						}
+						if trailing != nil {
+							trailing()
+						}
+					})
+				}
+
+				// Workbench (1st item) with expandable workspace submenu
+				renderNavItem(pageWorkbench, m.WorkbenchTab, icons.Rocket, func() {
+					chevIcon := icons.AltArrowRight
+					if w.desktop.sidebarWorkspacesOpen {
+						chevIcon = icons.AltArrowDown
+					}
+					chev := native.ButtonBase(c).Size(26, 26).Radius(kit.ItemRadius).
+						Justify(native.Center).AlignItems(native.Center).TextColor(t.TextMuted).
+						Label(m.WorkbenchWorkspaces).Tooltip(m.WorkbenchWorkspaces)
+					if chev.Hovered() {
+						chev.Background(t.SurfaceHover).TextColor(t.Text)
+					}
+					if chev.Children(func() {
+						native.Icon(c, chevIcon).Size(14, 14)
+					}).Clicked() {
+						w.desktop.sidebarWorkspacesOpen = !w.desktop.sidebarWorkspacesOpen
+					}
+					native.Box(c).Width(4).Shrink(0)
+				})
+
+				if !collapsed && w.desktop.sidebarWorkspacesOpen {
+					wb := &w.desktop.workbench
+					native.Column(c).FillWidth().Padding(2, 4, 4, 24).Gap(2).Children(func() {
+						for _, ws := range wb.workspaces {
+							workspace := ws
+							wsActive := w.desktop.pageTab == pageWorkbench && workspace.ID == wb.activeWorkspaceID
+							subRow := native.Row(c).Key("sb-ws-"+workspace.ID).FillWidth().MinHeight(30).
+								Padding(0, 4).Radius(kit.ItemRadius).Gap(2).AlignItems(native.Center)
+							subHovered := subRow.Hovered() || subRow.FocusWithin()
+							if wsActive {
+								subRow.Background(p.Selected)
+							} else if subHovered {
+								subRow.Background(t.SurfaceHover)
+							}
+							subRow.Children(func() {
+								wsBtn := native.ButtonBase(c).Grow(1).Shrink(1).MinWidth(0).MinHeight(30).
+									Padding(0, 6).Radius(kit.ItemRadius).Justify(native.Start).AlignItems(native.Center).
+									Label(workspace.Name)
+								if wsBtn.Children(func() {
+									lbl := native.Text(c, workspace.Name).FontSize(kit.CaptionSize(c)).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+									if wsActive {
+										lbl.FontWeight(600).TextColor(t.Text)
+									} else {
+										lbl.TextColor(t.TextMuted)
+									}
+								}).Clicked() {
+									w.commitNativeEdits()
+									wb.activeWorkspaceID = workspace.ID
+									wb.notice = ""
+									w.desktop.pageTab = pageWorkbench
+									w.loadWorkbenchAsync()
+								}
+								if subHovered || wsActive {
+									renameBtn := native.ButtonBase(c).Size(22, 22).Radius(kit.ItemRadius).
+										Justify(native.Center).AlignItems(native.Center).TextColor(t.TextMuted).
+										Label(m.WorkbenchRenameWorkspace).Tooltip(m.WorkbenchRenameWorkspace)
+									if renameBtn.Hovered() {
+										renameBtn.Background(t.SurfacePressed).TextColor(t.Text)
+									}
+									if renameBtn.Children(func() {
+										native.Icon(c, icons.Pen).Size(12, 12)
+									}).Clicked() {
+										wb.wsModal = workbenchWorkspaceModalState{open: true, rename: true, id: workspace.ID, name: workspace.Name}
+									}
+									if len(wb.workspaces) > 1 {
+										delBtn := native.ButtonBase(c).Size(22, 22).Radius(kit.ItemRadius).
+											Justify(native.Center).AlignItems(native.Center).TextColor(t.TextMuted).
+											Label(m.WorkbenchDeleteWorkspace).Tooltip(m.WorkbenchDeleteWorkspace)
+										if delBtn.Hovered() {
+											delBtn.Background(p.DangerSoft).TextColor(t.Danger)
+										}
+										if delBtn.Children(func() {
+											native.Icon(c, icons.TrashBin).Size(12, 12)
+										}).Clicked() {
+											w.deleteWorkbenchWorkspace(workspace.ID)
+										}
+									}
+								}
+							})
+						}
+						addWsBtn := native.ButtonBase(c).FillWidth().MinHeight(28).Padding(0, 8).Gap(6).
+							Radius(kit.ItemRadius).Justify(native.Start).AlignItems(native.Center).
+							TextColor(t.TextMuted).Label(m.WorkbenchNewWorkspace).Tooltip(m.WorkbenchNewWorkspace)
+						if addWsBtn.Hovered() {
+							addWsBtn.Background(t.SurfaceHover).TextColor(t.Text)
+						}
+						if addWsBtn.Children(func() {
+							native.Icon(c, icons.Add).Size(12, 12)
+							native.Text(c, m.WorkbenchNewWorkspace).FontSize(kit.CaptionSize(c)).SingleLine()
+						}).Clicked() {
+							wb.wsModal = workbenchWorkspaceModalState{open: true}
+						}
+					})
+				}
+
+				renderNavItem(pageCatalog, m.CatalogTab, icons.WindowFrame, nil)
+				renderNavItem(pagePrograms, m.ProgramsTab, icons.List, nil)
+				renderNavItem(pageNirSoft, m.NirSoftTab, icons.Stopwatch, nil)
+			})
+		})
+
+		// Sidebar footer: device model + CPU + Update & Settings icon buttons
+		native.Box(c).FillWidth().Height(1).Background(p.Hairline)
+		updateIcon := icons.Refresh
+		updateLabel := m.CheckUpdate
+		if w.checkingUpdate {
+			updateIcon = icons.Loader
+			updateLabel = m.CheckUpdateBusy
+		}
+		renderUpdateBtn := func() {
+			upd := native.ButtonBase(c).Size(30, 30).Radius(kit.ItemRadius).
+				Justify(native.Center).AlignItems(native.Center).TextColor(t.TextMuted).
+				Label(updateLabel).Tooltip(updateLabel)
+			if w.checkingUpdate {
+				upd.Disabled(true)
+			} else if upd.Pressed() {
+				upd.Background(t.SurfacePressed).TextColor(t.Text)
+			} else if upd.Hovered() {
+				upd.Background(t.SurfaceHover).TextColor(t.Text)
+			}
+			if upd.Children(func() {
+				if w.checkingUpdate {
+					kit.Loader(c)
+				} else {
+					native.Icon(c, updateIcon).Size(16, 16)
+				}
+			}).Clicked() && w.callbacks.OnCheckUpdate != nil {
+				w.checkingUpdate = true
+				w.callbacks.OnCheckUpdate()
+			}
+		}
+		renderSettingsBtn := func() {
+			active := w.desktop.pageTab == pageSettings
+			setBtn := native.ButtonBase(c).Size(30, 30).Radius(kit.ItemRadius).
+				Justify(native.Center).AlignItems(native.Center).
+				Label(m.SettingsTab).Tooltip(m.SettingsTab)
+			if active {
+				setBtn.Background(p.Selected).TextColor(t.Text)
+			} else if setBtn.Pressed() {
+				setBtn.Background(t.SurfacePressed).TextColor(t.Text)
+			} else if setBtn.Hovered() {
+				setBtn.Background(t.SurfaceHover).TextColor(t.Text)
+			} else {
+				setBtn.TextColor(t.TextMuted)
+			}
+			if setBtn.Children(func() {
+				native.Icon(c, icons.Settings).Size(16, 16)
+			}).Clicked() {
+				w.commitNativeEdits()
+				w.desktop.pageTab = pageSettings
+			}
+		}
+
+		if collapsed {
+			native.Column(c).FillWidth().Padding(10, 8).Gap(6).AlignItems(native.Center).Children(func() {
+				renderUpdateBtn()
+				renderSettingsBtn()
+			})
+		} else {
+			native.Row(c).FillWidth().Padding(10, 10).Gap(6).AlignItems(native.Center).Children(func() {
+				native.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+					native.Text(c, w.desktop.deviceModel).FontSize(12.5).FontWeight(600).
+						SingleLine().Ellipsis("…").Tooltip(w.desktop.deviceModel)
+					if w.desktop.deviceCPU != "" {
+						native.Text(c, w.desktop.deviceCPU).FontSize(11).TextColor(t.TextMuted).
+							SingleLine().Ellipsis("…").Tooltip(w.desktop.deviceCPU)
+					}
+				})
+				native.Row(c).Shrink(0).Gap(2).AlignItems(native.Center).Children(func() {
+					renderUpdateBtn()
+					renderSettingsBtn()
+				})
+			})
+		}
 	})
 }
 
@@ -151,63 +509,67 @@ func (w *MainWindow) resetNativeList(first int) {
 	w.desktop.list.ScrollTo(first, native.Start)
 }
 
-// Reuse WinOne's program workspace; only its two content panes scroll.
-func (w *MainWindow) nativePrograms(c *native.Context, m i18n.Messages) ([]string, []string) {
+// Dispatch the active page inside the right pane; only the page's inner panes scroll.
+func (w *MainWindow) nativePageContent(c *native.Context, m i18n.Messages) ([]string, []string) {
 	var dropped, replacement []string
-	native.Column(c).Grow(1).MinHeight(0).Padding(0, 24, 16, 24).Gap(16).Children(func() {
-		kit.Tabs(c, &w.desktop.pageTab, []kit.Tab{
-			{Label: m.ProgramsTab, Icon: icons.List},
-			{Label: m.SettingsTab, Icon: icons.Settings},
-			{Label: m.CatalogTab, Icon: icons.WindowFrame},
-			{Label: m.WorkbenchTab, Icon: icons.Rocket},
-			{Label: m.NirSoftTab, Icon: icons.Stopwatch},
-		}, func(apply func()) { w.commitNativeEdits(); apply() })
+	native.Column(c).Grow(1).MinHeight(0).Padding(0, 20, 12, 20).Gap(12).Children(func() {
 		switch w.desktop.pageTab {
-		case 1:
-			w.nativeSettings(c, m)
-			return
-		case 2:
-			w.nativeCatalog(c, m)
-			return
-		case 3:
+		case pageWorkbench:
 			w.nativeWorkbench(c, m)
 			return
-		case 4:
+		case pageCatalog:
+			w.nativeCatalog(c, m)
+			return
+		case pagePrograms:
+			dropped, replacement = w.nativeProgramsContent(c, m)
+			return
+		case pageNirSoft:
 			w.nativeNirSoft(c, m)
 			return
+		case pageSettings:
+			w.nativeSettings(c, m)
+			return
+		default:
+			w.nativeWorkbench(c, m)
+			return
 		}
-		native.Row(c).GapX(16).GapY(8).Wrap().AlignItems(native.Center).Children(func() {
-			if nativePrimaryAction(c, m.AddProgram, icons.Add).Tooltip(m.ManagedListHint).Clicked() {
-				w.nativeChooseProgram(false)
-			}
-			if nativeAction(c, m.AddInstalledApps, icons.WindowFrame).Clicked() {
-				w.commitNativeEdits()
-				w.desktop.pageTab = 2
-			}
-			if !w.settings.RunAtLogon {
-				p, t := kit.Colors(c), c.Theme()
-				native.Row(c).Grow(1).Padding(6, 12).Gap(12).Radius(kit.ControlRadius).
-					Background(p.WarningSoft).AlignItems(native.Center).Children(func() {
-					kit.Help(c, m.LogonOffNotice).TextColor(t.Warning).Grow(1).Shrink(1).MinWidth(0)
-					if kit.Button(c, m.LogonOffEnable, nil, false).Label(m.LogonOffEnable).Shrink(0).Clicked() {
-						w.settings.RunAtLogon = true
-						w.save()
-					}
-				})
-			}
-		})
-		area := native.Column(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(kit.Colors(c).Hairline)
-		area.Children(func() {
-			width, _ := c.Size()
-			if width < 908 {
-				native.Column(c).FillWidth().Height(180).Shrink(0).Children(func() { dropped = w.nativeProgramTable(c, m) })
-				native.Column(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(kit.Colors(c).Hairline).Children(func() { replacement = w.nativeEditor(c, m) })
-			} else {
-				// Keep WinOne's 40/60 default and proportional splitter limits;
-				// settings wrap and scroll when the inspector is narrowed.
-				kit.Split(c, &w.desktop.split, kit.SplitOptions{Label: m.ResizePanels, MinFirst: 28, MinSecond: 30}, func() { dropped = w.nativeProgramTable(c, m) }, func() { replacement = w.nativeEditor(c, m) }).Grow(1).MinHeight(0)
-			}
-		})
+	})
+	return dropped, replacement
+}
+
+func (w *MainWindow) nativeProgramsContent(c *native.Context, m i18n.Messages) ([]string, []string) {
+	var dropped, replacement []string
+	native.Row(c).GapX(16).GapY(8).Wrap().AlignItems(native.Center).Children(func() {
+		if nativePrimaryAction(c, m.AddProgram, icons.Add).Tooltip(m.ManagedListHint).Clicked() {
+			w.nativeChooseProgram(false)
+		}
+		if nativeAction(c, m.AddInstalledApps, icons.WindowFrame).Clicked() {
+			w.commitNativeEdits()
+			w.desktop.pageTab = pageCatalog
+		}
+		if !w.settings.RunAtLogon {
+			p, t := kit.Colors(c), c.Theme()
+			native.Row(c).Grow(1).Padding(6, 12).Gap(12).Radius(kit.ControlRadius).
+				Background(p.WarningSoft).AlignItems(native.Center).Children(func() {
+				kit.Help(c, m.LogonOffNotice).TextColor(t.Warning).Grow(1).Shrink(1).MinWidth(0)
+				if kit.Button(c, m.LogonOffEnable, nil, false).Label(m.LogonOffEnable).Shrink(0).Clicked() {
+					w.settings.RunAtLogon = true
+					w.save()
+				}
+			})
+		}
+	})
+	area := native.Column(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(kit.Colors(c).Hairline)
+	area.Children(func() {
+		width, _ := c.Size()
+		if width < 908 {
+			native.Column(c).FillWidth().Height(180).Shrink(0).Children(func() { dropped = w.nativeProgramTable(c, m) })
+			native.Column(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(kit.Colors(c).Hairline).Children(func() { replacement = w.nativeEditor(c, m) })
+		} else {
+			// Keep WinOne's 40/60 default and proportional splitter limits;
+			// settings wrap and scroll when the inspector is narrowed.
+			kit.Split(c, &w.desktop.split, kit.SplitOptions{Label: m.ResizePanels, MinFirst: 34, MinSecond: 30}, func() { dropped = w.nativeProgramTable(c, m) }, func() { replacement = w.nativeEditor(c, m) }).Grow(1).MinHeight(0)
+		}
 	})
 	return dropped, replacement
 }
@@ -287,21 +649,12 @@ func (w *MainWindow) nativeNumber(c *native.Context, value *int, low, high int, 
 }
 
 func (w *MainWindow) nativeFooter(c *native.Context, m i18n.Messages) {
-	native.Row(c).Gap(12).Padding(10, 24).AlignItems(native.Center).Children(func() {
+	t := c.Theme()
+	native.Row(c).Gap(12).Padding(8, 20).AlignItems(native.Center).Children(func() {
 		kit.Caption(c, fmt.Sprintf(m.VersionLabel, version.Number))
-		native.Toolbar(c, func() {
-			if kit.GhostButton(c, m.GitHubLink, nil, false).Label(m.GitHubLink).Clicked() && w.callbacks.OnOpenRepository != nil {
-				w.callbacks.OnOpenRepository()
-			}
-			label := m.CheckUpdate
-			if w.checkingUpdate {
-				label = m.CheckUpdateBusy
-			}
-			if kit.GhostButton(c, label, nil, w.checkingUpdate).Label(label).Clicked() && w.callbacks.OnCheckUpdate != nil {
-				w.checkingUpdate = true
-				w.callbacks.OnCheckUpdate()
-			}
-		}).Padding(0).Gap(4)
+		if kit.GhostButton(c, m.GitHubLink, nil, false).Label(m.GitHubLink).TextColor(t.TextMuted).Clicked() && w.callbacks.OnOpenRepository != nil {
+			w.callbacks.OnOpenRepository()
+		}
 		native.Spacer(c)
 		if nativeAction(c, m.RunSilently, icons.Minimize).Clicked() && w.callbacks.OnRunSilently != nil {
 			w.commitNativeEdits()

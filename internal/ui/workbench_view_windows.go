@@ -140,7 +140,7 @@ func (w *MainWindow) sendCatalogAppToWorkbench(app model.MergedApp) {
 			}
 			w.desktop.workbench.notice = i18n.For(w.settings.Language).WorkbenchSentToWorkbench
 			w.loadWorkbenchAsync()
-			w.desktop.pageTab = 3
+			w.desktop.pageTab = pageWorkbench
 		})
 	}()
 }
@@ -157,138 +157,113 @@ func (w *MainWindow) nativeWorkbench(c *native.Context, m i18n.Messages) {
 
 	p, t := kit.Colors(c), c.Theme()
 	var dropped []string
-	native.Row(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(p.Hairline).Children(func() {
-		// Left workspace sidebar
-		native.Column(c).Width(216).FillHeight().Shrink(0).Padding(12, 12, 12, 0).Gap(10).
-			BorderWidth(0, 1, 0, 0).BorderColor(p.Hairline).Children(func() {
-			native.Row(c).FillWidth().AlignItems(native.Center).Children(func() {
-				kit.Heading(c, m.WorkbenchWorkspaces).Grow(1).MinWidth(0)
-				if kit.IconButton(c, icons.Add, m.WorkbenchNewWorkspace).Clicked() {
-					wb.wsModal = workbenchWorkspaceModalState{open: true}
-				}
-			})
-			native.Scroll(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-				native.Column(c).FillWidth().Gap(4).Children(func() {
-					for _, ws := range wb.workspaces {
-						workspace := ws
-						active := workspace.ID == wb.activeWorkspaceID
-						row := native.Row(c).Key(workspace.ID).FillWidth().Padding(4, 6).Radius(kit.ControlRadius).Gap(4).AlignItems(native.Center)
-						if active {
-							row.Background(p.Selected)
-						}
-						row.Children(func() {
-							btn := native.ButtonBase(c).Grow(1).Shrink(1).MinWidth(0).Padding(6, 8).Radius(kit.ItemRadius).
-								Justify(native.Start).AlignItems(native.Center).Label(workspace.Name)
-							if !active && btn.Hovered() {
-								btn.Background(t.SurfaceHover)
-							}
-							if btn.Children(func() {
-								label := native.Text(c, workspace.Name).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
-								if active {
-									label.FontWeight(600)
-								}
-							}).Clicked() {
-								wb.activeWorkspaceID = workspace.ID
-								wb.notice = ""
-								w.loadWorkbenchAsync()
-							}
-							if active {
-								if kit.IconButton(c, icons.Settings, m.WorkbenchRenameWorkspace).Clicked() {
-									wb.wsModal = workbenchWorkspaceModalState{open: true, rename: true, id: workspace.ID, name: workspace.Name}
-								}
-								if len(wb.workspaces) > 1 {
-									if kit.IconButton(c, icons.TrashBin, m.WorkbenchDeleteWorkspace).Clicked() {
-										w.deleteWorkbenchWorkspace(workspace.ID)
-									}
-								}
-							}
-						})
+	// Full-width icon-tile workspace (workspaces live in the main sidebar submenu).
+	area := native.Column(c).Grow(1).MinWidth(0).MinHeight(0).Padding(4, 0, 8, 0).Gap(12).Radius(kit.PanelRadius)
+	dropped = area.DroppedFiles()
+	dragOver := area.FileDragOver()
+	if dragOver {
+		area.Background(p.Selected)
+	}
+	area.Children(func() {
+		// When main sidebar is collapsed, show compact horizontal workspace pills.
+		if w.desktop.sidebarCollapsed && len(wb.workspaces) > 1 {
+			native.Row(c).FillWidth().Wrap().Gap(6).AlignItems(native.Center).Children(func() {
+				for _, ws := range wb.workspaces {
+					workspace := ws
+					active := workspace.ID == wb.activeWorkspaceID
+					pill := native.ButtonBase(c).MinHeight(28).Padding(0, 10).Radius(kit.PillRadius).
+						Justify(native.Center).AlignItems(native.Center).Label(workspace.Name)
+					if active {
+						pill.Background(p.Selected).TextColor(t.Text)
+					} else if pill.Hovered() {
+						pill.Background(t.SurfaceHover).TextColor(t.Text)
+					} else {
+						pill.TextColor(t.TextMuted)
 					}
-				})
-			})
-		})
-
-		// Right categorized icon-tile workspace (supports file/folder drop + URL quick-add)
-		rightArea := native.Column(c).Grow(1).MinWidth(0).FillHeight().Padding(12, 0, 12, 16).Gap(12).Radius(kit.PanelRadius)
-		dropped = rightArea.DroppedFiles()
-		dragOver := rightArea.FileDragOver()
-		if dragOver {
-			rightArea.Background(p.Selected)
-		}
-		rightArea.Children(func() {
-			activeName := m.WorkbenchTab
-			for _, ws := range wb.workspaces {
-				if ws.ID == wb.activeWorkspaceID {
-					activeName = ws.Name
-					break
-				}
-			}
-			native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-				kit.Heading(c, activeName).Shrink(0)
-				native.Box(c).Grow(1).MinWidth(220).Children(func() {
-					omnibox := kit.TextInput(c, &wb.query).FillWidth().
-						Placeholder(m.WorkbenchQuickAddPlaceholder).Label(m.WorkbenchQuickAddPlaceholder)
-					if omnibox.Changed() {
+					if pill.Children(func() {
+						lbl := native.Text(c, workspace.Name).FontSize(kit.CaptionSize(c)).SingleLine()
+						if active {
+							lbl.FontWeight(600)
+						}
+					}).Clicked() {
+						wb.activeWorkspaceID = workspace.ID
+						wb.notice = ""
 						w.loadWorkbenchAsync()
 					}
-					if omnibox.Submitted() {
-						w.submitWorkbenchOmnibox()
-					}
-				})
-				addLabel := m.WorkbenchAddItem
-				if strings.TrimSpace(wb.query) != "" && len(wb.items) == 0 {
-					addLabel = m.WorkbenchQuickAddAction
-				}
-				if kit.PrimaryButton(c, addLabel, icons.Add, false).Shrink(0).Clicked() {
-					if strings.TrimSpace(wb.query) != "" && (len(wb.items) == 0 || isLikelyNewURLOrPath(wb.query)) {
-						w.quickAddWorkbenchText(wb.query)
-					} else {
-						wb.itemModal = workbenchItemModalState{
-							open:        true,
-							workspaceID: wb.activeWorkspaceID,
-							itemType:    string(model.ItemTypeApp),
-							category:    m.WorkbenchDefaultCategory,
-						}
-					}
 				}
 			})
+		}
 
-			if dragOver {
-				native.Row(c).FillWidth().Padding(8, 12).Radius(kit.ControlRadius).Background(p.AccentSoft).Children(func() {
-					kit.Help(c, m.WorkbenchDropHint).TextColor(t.Text)
-				})
-			} else if wb.statusError != "" {
-				native.Row(c).FillWidth().Padding(8, 12).Radius(kit.ControlRadius).Background(p.DangerSoft).Children(func() {
-					kit.Help(c, wb.statusError).TextColor(t.Danger)
-				})
-			} else if wb.notice != "" {
-				native.Row(c).FillWidth().Padding(8, 12).Radius(kit.ControlRadius).Background(p.SuccessSoft).Children(func() {
-					kit.Help(c, wb.notice).TextColor(t.Success)
-				})
+		native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
+			native.Box(c).Grow(1).MinWidth(180).Children(func() {
+				omnibox := kit.TextInput(c, &wb.query).FillWidth().
+					Placeholder(m.WorkbenchQuickAddPlaceholder).Label(m.WorkbenchQuickAddPlaceholder)
+				if omnibox.Changed() {
+					w.loadWorkbenchAsync()
+				}
+				if omnibox.Submitted() {
+					w.submitWorkbenchOmnibox()
+				}
+			})
+			addLabel := m.WorkbenchAddItem
+			if strings.TrimSpace(wb.query) != "" && len(wb.items) == 0 {
+				addLabel = m.WorkbenchQuickAddAction
 			}
-
-			if len(wb.items) == 0 {
-				native.Column(c).FillWidth().Grow(1).Justify(native.Center).AlignItems(native.Center).Padding(24).Children(func() {
-					kit.Help(c, m.WorkbenchEmpty).TextAlign(native.Center)
-				})
-				return
-			}
-
-			groups := groupWorkbenchItems(wb.items, m.WorkbenchDefaultCategory)
-			native.Scroll(c).FillWidth().Grow(1).MinHeight(0).Padding(0, programScrollbarGutter, 0, 0).Children(func() {
-				native.Column(c).FillWidth().Gap(kit.GroupGap).Children(func() {
-					for _, g := range groups {
-						group := g
-						kit.Section(c, workbenchCategoryIcon(group.items), group.category, "", func() {
-							native.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
-								for _, it := range group.items {
-									item := it
-									w.nativeWorkbenchTile(c, m, item)
-								}
-							})
-						})
+			if kit.PrimaryButton(c, addLabel, icons.Add, false).Shrink(0).Clicked() {
+				if strings.TrimSpace(wb.query) != "" && (len(wb.items) == 0 || isLikelyNewURLOrPath(wb.query)) {
+					w.quickAddWorkbenchText(wb.query)
+				} else {
+					wb.itemModal = workbenchItemModalState{
+						open:        true,
+						workspaceID: wb.activeWorkspaceID,
+						itemType:    string(model.ItemTypeApp),
+						category:    m.WorkbenchDefaultCategory,
 					}
-				})
+				}
+			}
+		})
+
+		if dragOver {
+			native.Row(c).FillWidth().Padding(8, 12).Radius(kit.ControlRadius).Background(p.AccentSoft).Children(func() {
+				kit.Help(c, m.WorkbenchDropHint).TextColor(t.Text)
+			})
+		} else if wb.statusError != "" {
+			native.Row(c).FillWidth().Padding(8, 12).Radius(kit.ControlRadius).Background(p.DangerSoft).Children(func() {
+				kit.Help(c, wb.statusError).TextColor(t.Danger)
+			})
+		} else if wb.notice != "" {
+			native.Row(c).FillWidth().Padding(8, 12).Radius(kit.ControlRadius).Background(p.SuccessSoft).Children(func() {
+				kit.Help(c, wb.notice).TextColor(t.Success)
+			})
+		}
+
+		if len(wb.items) == 0 {
+			native.Column(c).FillWidth().Grow(1).Justify(native.Center).AlignItems(native.Center).
+				Padding(32).Gap(12).Radius(kit.PanelRadius).Border(1, p.Hairline).Children(func() {
+				native.Icon(c, icons.Rocket).Size(36, 36).TextColor(t.TextMuted)
+				kit.Help(c, m.WorkbenchEmpty).TextAlign(native.Center)
+				if kit.Button(c, m.CatalogTab, icons.WindowFrame, false).Label(m.CatalogTab).Clicked() {
+					w.commitNativeEdits()
+					w.desktop.pageTab = pageCatalog
+				}
+			})
+			return
+		}
+
+		groups := groupWorkbenchItems(wb.items, m.WorkbenchDefaultCategory)
+		native.Scroll(c).FillWidth().Grow(1).MinHeight(0).Padding(0, programScrollbarGutter, 0, 0).Children(func() {
+			native.Column(c).FillWidth().Gap(kit.GroupGap).Children(func() {
+				for _, g := range groups {
+					group := g
+					kit.Section(c, workbenchCategoryIcon(group.items), group.category, "", func() {
+						native.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
+							for _, it := range group.items {
+								item := it
+								w.nativeWorkbenchTile(c, m, item)
+							}
+						})
+					})
+				}
 			})
 		})
 	})

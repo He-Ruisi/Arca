@@ -275,7 +275,7 @@ func (w *MainWindow) ShowMainWindow() {
 		if w.desktop.window == nil {
 			// Releasing the whole surface when hidden keeps GPU and text
 			// caches out of the long-lived, background-only tray session.
-			w.desktop.pageTab = 0
+			w.desktop.pageTab = pageWorkbench
 			primaryWork := mygo.Screen.PrimaryDisplay().WorkArea
 			initW, initH, minW, minH := computeAdaptiveWindowSize(primaryWork.Width, primaryWork.Height)
 			w.desktop.window = mygo.NewWindow(mygo.WindowOptions{

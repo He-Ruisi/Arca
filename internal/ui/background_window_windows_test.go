@@ -74,7 +74,7 @@ func TestBackgroundWindowBuildsLatestSettingsOnFirstOpen(t *testing.T) {
 					w.desktop.selected = 0
 				})
 				time.Sleep(100 * time.Millisecond)
-				step(func() { capture("live-programs"); w.desktop.pageTab = 1 })
+				step(func() { capture("live-programs"); w.desktop.pageTab = pageSettings })
 				time.Sleep(100 * time.Millisecond)
 				step(func() {
 					capture("live-settings")
@@ -86,8 +86,8 @@ func TestBackgroundWindowBuildsLatestSettingsOnFirstOpen(t *testing.T) {
 				w.ShowMainWindow()
 				time.Sleep(100 * time.Millisecond)
 				step(func() {
-					if w.desktop.window == nil || !w.desktop.window.IsVisible() || w.desktop.pageTab != 0 {
-						t.Error("reopen did not restore programs page")
+					if w.desktop.window == nil || !w.desktop.window.IsVisible() || w.desktop.pageTab != pageWorkbench {
+						t.Error("reopen did not restore workbench page")
 					}
 					if saved != 1 {
 						t.Errorf("opening caused extra saves: %d", saved)

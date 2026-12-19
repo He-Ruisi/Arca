@@ -74,8 +74,8 @@ func TestCatalogTab_RendersScannedAppsAndSearch(t *testing.T) {
 	if err := tt.Click(m.CatalogTab); err != nil {
 		t.Fatalf("Click(%q) error = %v", m.CatalogTab, err)
 	}
-	if w.desktop.pageTab != 2 {
-		t.Fatalf("pageTab = %d, want 2", w.desktop.pageTab)
+	if w.desktop.pageTab != pageCatalog {
+		t.Fatalf("pageTab = %d, want %d", w.desktop.pageTab, pageCatalog)
 	}
 
 	// Simulate synchronous population as completed by loadCatalogAsync.
@@ -106,14 +106,14 @@ func TestCatalogTab_RendersScannedAppsAndSearch(t *testing.T) {
 	if err := tt.Click(m.ProgramsTab); err != nil {
 		t.Fatalf("Click(%q) error = %v", m.ProgramsTab, err)
 	}
-	if w.desktop.pageTab != 0 {
-		t.Fatalf("pageTab = %d, want 0", w.desktop.pageTab)
+	if w.desktop.pageTab != pagePrograms {
+		t.Fatalf("pageTab = %d, want %d", w.desktop.pageTab, pagePrograms)
 	}
 	if err := tt.Click(m.AddInstalledApps); err != nil {
 		t.Fatalf("Click(%q) error = %v", m.AddInstalledApps, err)
 	}
-	if w.desktop.pageTab != 2 {
-		t.Fatalf("AddInstalledApps routed to pageTab = %d, want 2", w.desktop.pageTab)
+	if w.desktop.pageTab != pageCatalog {
+		t.Fatalf("AddInstalledApps routed to pageTab = %d, want %d", w.desktop.pageTab, pageCatalog)
 	}
 }
 

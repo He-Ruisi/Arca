@@ -20,13 +20,14 @@ func TestNativeToolbarKeepsTitleLeftAndActionsRight(t *testing.T) {
 					w.settings.Language = language
 					tt := native.NewTester(w.nativeView, size[0], size[1])
 					m := i18n.For(language)
-					settingsTab, hasSettings := tt.Find(m.SettingsTab)
+					settingsBtn, hasSettings := tt.Find(m.SettingsTab)
 					languageButton, hasLanguage := tt.Find(m.LanguageLabel)
+					themeButton, hasTheme := tt.Find(m.ThemeToggleLabel)
 					title, hasTitle := tt.Find(m.ManagedListTitle)
-					// Settings is a page tab below the header, even when the tray
-					// action uses the same localized label.
-					if !hasTitle || !hasSettings || settingsTab.Y < title.Y+title.H || !hasLanguage || title.X > 32 || languageButton.X < title.X+title.W {
-						t.Fatalf("header does not separate title and actions: title=%+v language=%+v", title, languageButton)
+					// Settings is anchored at the bottom of the left sidebar;
+					// theme and language icons sit together on the right of the header.
+					if !hasTitle || !hasSettings || settingsBtn.Y < title.Y+title.H || settingsBtn.X >= title.X || !hasLanguage || !hasTheme || languageButton.X < title.X+title.W || themeButton.X+themeButton.W > languageButton.X {
+						t.Fatalf("header/sidebar layout mismatch: title=%+v settings=%+v theme=%+v language=%+v", title, settingsBtn, themeButton, languageButton)
 					}
 					if absFloat(title.Y+title.H/2-languageButton.Y-languageButton.H/2) > 1 || size[0]-int(languageButton.X+languageButton.W) > 32 {
 						t.Fatalf("language switch is not aligned at the right: title=%+v language=%+v", title, languageButton)
@@ -71,8 +72,11 @@ func absFloat(v float32) float32 {
 
 func TestNativeToolbarSettingsAndLanguageActions(t *testing.T) {
 	w := nativeProgramsFixture(1)
-	var savedLanguage string
-	w.callbacks.OnSave = func(s config.Settings) { savedLanguage = s.Language }
+	var savedLanguage, savedTheme string
+	w.callbacks.OnSave = func(s config.Settings) {
+		savedLanguage = s.Language
+		savedTheme = s.Theme
+	}
 	tt := native.NewTester(w.nativeView, 1200, 850)
 	for _, want := range []string{"en-US", "zh-CN"} {
 		m := i18n.For(w.settings.Language)
@@ -84,16 +88,28 @@ func TestNativeToolbarSettingsAndLanguageActions(t *testing.T) {
 		}
 	}
 	m := i18n.For("zh-CN")
+	if err := tt.Click(m.ThemeToggleLabel); err != nil {
+		t.Fatal(err)
+	}
+	if savedTheme != "dark" || w.settings.Theme != "dark" {
+		t.Fatalf("theme toggle saved %q, want dark", savedTheme)
+	}
+	if err := tt.Click(m.ThemeToggleLabel); err != nil {
+		t.Fatal(err)
+	}
+	if savedTheme != "light" || w.settings.Theme != "light" {
+		t.Fatalf("theme toggle saved %q, want light", savedTheme)
+	}
 	if err := tt.Click(m.SettingsTab); err != nil {
 		t.Fatal(err)
 	}
-	if w.desktop.pageTab != 1 {
-		t.Fatal("settings button did not open settings")
+	if w.desktop.pageTab != pageSettings {
+		t.Fatalf("settings button opened pageTab %d, want %d", w.desktop.pageTab, pageSettings)
 	}
 	if err := tt.Click(m.ProgramsTab); err != nil {
 		t.Fatal(err)
 	}
-	if _, hasTitle := tt.Find(m.WindowTitle); hasTitle || !tt.HasText(m.SettingsTab) || w.desktop.pageTab != 0 {
-		t.Fatal("returning from settings retained the removed toolbar title or lost the more-features action")
+	if _, hasTitle := tt.Find(m.WindowTitle); hasTitle || !tt.HasText(m.ProgramsTab) || w.desktop.pageTab != pagePrograms {
+		t.Fatal("returning from settings retained the removed toolbar title or lost the programs page")
 	}
 }

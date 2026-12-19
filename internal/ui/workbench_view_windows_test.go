@@ -69,8 +69,8 @@ func TestWorkbenchTab_RendersWorkspacesAndCategorizedShortcuts(t *testing.T) {
 	if err := tt.Click(m.WorkbenchTab); err != nil {
 		t.Fatalf("Click(%q) error = %v", m.WorkbenchTab, err)
 	}
-	if w.desktop.pageTab != 3 {
-		t.Fatalf("pageTab = %d, want 3", w.desktop.pageTab)
+	if w.desktop.pageTab != pageWorkbench {
+		t.Fatalf("pageTab = %d, want %d", w.desktop.pageTab, pageWorkbench)
 	}
 
 	workspaces, err := svc.ListWorkspaces(ctx)
@@ -88,7 +88,7 @@ func TestWorkbenchTab_RendersWorkspacesAndCategorizedShortcuts(t *testing.T) {
 
 	tt.Frame()
 	if !tt.HasText("默认工作区") || !tt.HasText("研发台") {
-		t.Fatal("expected workspace names in left sidebar")
+		t.Fatal("expected workspace names in sidebar submenu")
 	}
 	if !tt.HasText("代码网站") || !tt.HasText("GitHub") {
 		t.Fatal("expected categorized minimalist shortcut tile with category and name")
@@ -96,6 +96,18 @@ func TestWorkbenchTab_RendersWorkspacesAndCategorizedShortcuts(t *testing.T) {
 	// Minimalist tile keeps static surface free of cluttered description text.
 	if tt.HasText("代码托管平台") {
 		t.Fatal("minimalist tile should keep description in tooltip rather than cluttering the grid")
+	}
+
+	// Collapsing the sidebar hides submenu and renders horizontal workspace pills.
+	if err := tt.Click(m.SidebarToggleLabel); err != nil {
+		t.Fatalf("Click(%q) error = %v", m.SidebarToggleLabel, err)
+	}
+	if !w.desktop.sidebarCollapsed {
+		t.Fatal("expected sidebarCollapsed = true after toggle")
+	}
+	tt.Frame()
+	if !tt.HasText("研发台") || !tt.HasText("默认工作区") {
+		t.Fatal("expected workspace pills while sidebar is collapsed")
 	}
 }
 

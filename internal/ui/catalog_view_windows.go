@@ -72,6 +72,15 @@ type catalogState struct {
 	apps           []model.MergedApp
 	categories     []model.Category
 	selected       int
+	detailOpen     bool
+	detailTab      int
+	detailFor      string
+	nameColWidth   float32
+	verColWidth    float32
+	pubColWidth    float32
+	sizeColWidth   float32
+	dateColWidth   float32
+	tableArea      native.Handle
 	list           native.ListState
 	split          kit.SplitState
 	statusError    string
@@ -93,6 +102,22 @@ func (w *MainWindow) ensureCatalogInitialized() {
 	}
 	cat.initialized = true
 	cat.selected = -1
+	cat.detailOpen = true
+	if cat.nameColWidth == 0 {
+		cat.nameColWidth = 220
+	}
+	if cat.verColWidth == 0 {
+		cat.verColWidth = 92
+	}
+	if cat.pubColWidth == 0 {
+		cat.pubColWidth = 140
+	}
+	if cat.sizeColWidth == 0 {
+		cat.sizeColWidth = 78
+	}
+	if cat.dateColWidth == 0 {
+		cat.dateColWidth = 88
+	}
 	if cat.sourceFilter == "" {
 		cat.sourceFilter = "all"
 	}
@@ -226,94 +251,320 @@ func (w *MainWindow) nativeCatalog(c *native.Context, m i18n.Messages) {
 		return
 	}
 
-	native.Row(c).FillWidth().GapX(12).GapY(8).Wrap().AlignItems(native.Center).Children(func() {
-		native.Box(c).Basis(240).Grow(1).MinWidth(180).Children(func() {
-			if kit.TextInput(c, &cat.query).FillWidth().Placeholder(m.CatalogSearchPlaceholder).Label(m.CatalogSearchPlaceholder).Changed() {
+	p, t := kit.Colors(c), c.Theme()
+	// 3-group top toolbar: Left pure-icon filters | Center search | Right 2-group icon actions.
+	native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Wrap().Children(func() {
+		// Left group: pure-icon source segmented + icon category/sort selects
+		native.Row(c).Gap(6).Shrink(0).AlignItems(native.Center).Children(func() {
+			if catalogIconSegmented(c, &cat.sourceFilter, []kit.SelectOption{
+				{Value: "all", Label: m.CatalogSourceAll, Icon: icons.List},
+				{Value: "registry", Label: m.CatalogSourceRegistry, Icon: icons.WindowFrame},
+				{Value: "portable", Label: m.CatalogSourcePortable, Icon: icons.FolderOpen},
+				{Value: "uwp", Label: m.CatalogSourceUWP, Icon: icons.Bag},
+			}, m.CatalogTab) {
 				w.loadCatalogAsync(false)
 			}
-		})
-		if kit.Segmented(c, &cat.sourceFilter, []kit.SelectOption{
-			{Value: "all", Label: m.CatalogSourceAll},
-			{Value: "registry", Label: m.CatalogSourceRegistry},
-			{Value: "portable", Label: m.CatalogSourcePortable},
-			{Value: "uwp", Label: m.CatalogSourceUWP},
-		}, m.CatalogTab) {
-			w.loadCatalogAsync(false)
-		}
-		catOptions := []kit.SelectOption{{Value: "all", Label: m.CatalogCategoryAll}}
-		for _, item := range cat.categories {
-			catOptions = append(catOptions, kit.SelectOption{Value: item.ID, Label: item.Name})
-		}
-		native.Box(c).Width(132).Shrink(0).Children(func() {
-			changed, _ := kit.Select(c, &cat.categoryFilter, catOptions)
-			if changed {
+			catOptions := []kit.SelectOption{{Value: "all", Label: m.CatalogCategoryAll}}
+			for _, item := range cat.categories {
+				catOptions = append(catOptions, kit.SelectOption{Value: item.ID, Label: item.Name})
+			}
+			if catalogIconSelect(c, &cat.categoryFilter, catOptions, icons.Grid, m.CatalogCategoryAll, cat.categoryFilter != "all") {
 				w.loadCatalogAsync(false)
 			}
-		})
-		native.Box(c).Width(120).Shrink(0).Children(func() {
-			changed, _ := kit.Select(c, &cat.sortBy, []kit.SelectOption{
+			if catalogIconSelect(c, &cat.sortBy, []kit.SelectOption{
 				{Value: string(model.SortByName), Label: m.CatalogSortName},
 				{Value: string(model.SortByMostUsed), Label: m.CatalogSortMostUsed},
 				{Value: string(model.SortByRecent), Label: m.CatalogSortRecent},
 				{Value: string(model.SortBySize), Label: m.CatalogSortSize},
-			})
-			if changed {
+			}, icons.Sort, m.CatalogSortName, cat.sortBy != string(model.SortByName)) {
 				w.loadCatalogAsync(false)
 			}
 		})
-		if native.Checkbox(c, &cat.onlyFavorites, m.CatalogOnlyFavorites).Changed() {
-			w.loadCatalogAsync(false)
-		}
-		if w.callbacks.Runtime != nil {
-			if native.Checkbox(c, &cat.onlyRunning, m.CatalogOnlyRunning).Changed() {
+
+		// Center group: pill search input
+		native.Box(c).Basis(180).Grow(1).MinWidth(120).Children(func() {
+			if kit.TextInput(c, &cat.query).FillWidth().Radius(kit.PillRadius).
+				Placeholder(m.CatalogSearchPlaceholder).Label(m.CatalogSearchPlaceholder).Changed() {
 				w.loadCatalogAsync(false)
 			}
-		}
-		if native.Checkbox(c, &cat.showHidden, m.CatalogShowHidden).Changed() {
-			w.loadCatalogAsync(false)
-		}
-		kit.Badge(c, fmt.Sprintf(m.CatalogCount, len(cat.apps)), kit.ToneNeutral)
-		if kit.Button(c, m.CatalogManageDirs, icons.FolderOpen, false).Clicked() {
-			w.openCatalogDirsModal()
-		}
-		scanLabel := m.CatalogScanAction
-		if cat.scanning {
-			scanLabel = m.CatalogScanning
-		}
-		if kit.PrimaryButton(c, scanLabel, icons.Loader, cat.scanning).Disabled(cat.scanning).Clicked() {
-			w.scanCatalogAsync()
-		}
+		})
+
+		// Right group: 2 sub-groups separated by a short vertical divider (Filters | Actions)
+		native.Row(c).Gap(4).Shrink(0).AlignItems(native.Center).Children(func() {
+			// Sub-group 1: view filters
+			native.Row(c).Gap(2).Shrink(0).AlignItems(native.Center).Children(func() {
+				if catalogToolbarIconToggle(c, icons.Star, m.CatalogOnlyFavorites, cat.onlyFavorites, t.Warning).Clicked() {
+					cat.onlyFavorites = !cat.onlyFavorites
+					w.loadCatalogAsync(false)
+				}
+				if w.callbacks.Runtime != nil {
+					if catalogToolbarIconToggle(c, icons.Play, m.CatalogOnlyRunning, cat.onlyRunning, t.Success).Clicked() {
+						cat.onlyRunning = !cat.onlyRunning
+						w.loadCatalogAsync(false)
+					}
+				}
+				if catalogToolbarIconToggle(c, icons.Eye, m.CatalogShowHidden, cat.showHidden, t.Text).Clicked() {
+					cat.showHidden = !cat.showHidden
+					w.loadCatalogAsync(false)
+				}
+			})
+
+			native.Box(c).Width(1).Height(16).Background(p.Hairline).Margin(0, 4).Shrink(0)
+
+			// Sub-group 2: actions & panel toggle
+			native.Row(c).Gap(2).Shrink(0).AlignItems(native.Center).Children(func() {
+				if kit.IconButton(c, icons.FolderOpen, m.CatalogManageDirs).Clicked() {
+					w.openCatalogDirsModal()
+				}
+				if kit.IconButton(c, icons.Add, m.AddProgram).Clicked() {
+					w.nativeChooseProgram(false)
+				}
+				scanBtn := native.ButtonBase(c).Size(kit.ControlHeight, kit.ControlHeight).Radius(kit.ItemRadius).
+					Justify(native.Center).AlignItems(native.Center).TextColor(t.Text).
+					Label(m.CatalogScanAction).Tooltip(m.CatalogScanAction)
+				if cat.scanning {
+					scanBtn.Disabled(true)
+				} else if scanBtn.Pressed() {
+					scanBtn.Background(t.SurfacePressed)
+				} else if scanBtn.Hovered() {
+					scanBtn.Background(t.SurfaceHover)
+				}
+				if scanBtn.Children(func() {
+					if cat.scanning {
+						kit.Loader(c)
+					} else {
+						native.Icon(c, icons.Refresh).Size(16, 16)
+					}
+				}).Clicked() {
+					w.scanCatalogAsync()
+				}
+				if catalogToolbarIconToggle(c, icons.PanelRight, m.CatalogDetailToggle, cat.detailOpen, t.Text).Clicked() {
+					cat.detailOpen = !cat.detailOpen
+				}
+			})
+		})
 	})
 
+	// Subtle stats line beneath toolbar (count + total size).
+	if len(cat.apps) > 0 {
+		var totalKB int64
+		for _, a := range cat.apps {
+			totalKB += a.EstimatedSizeKB
+		}
+		stats := fmt.Sprintf(m.CatalogCount, len(cat.apps))
+		if totalKB > 0 {
+			stats += " · " + formatSizeKB(totalKB)
+		}
+		kit.Caption(c, stats)
+	}
+
 	if cat.statusError != "" {
-		p, t := kit.Colors(c), c.Theme()
 		native.Row(c).FillWidth().Padding(8, 12).Radius(kit.ControlRadius).Background(p.DangerSoft).Children(func() {
 			kit.Help(c, cat.statusError).TextColor(t.Danger)
 		})
 	}
 
-	area := native.Column(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(kit.Colors(c).Hairline)
-	area.Children(func() {
-		width, _ := c.Size()
-		if width < 908 {
-			native.Column(c).FillWidth().Height(220).Shrink(0).Children(func() { w.nativeCatalogList(c, m) })
-			native.Column(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(kit.Colors(c).Hairline).Children(func() { w.nativeCatalogDetail(c, m) })
-		} else {
-			kit.Split(c, &cat.split, kit.SplitOptions{Label: m.ResizePanels, MinFirst: 28, MinSecond: 32},
-				func() { w.nativeCatalogList(c, m) },
-				func() { w.nativeCatalogDetail(c, m) },
-			).Grow(1).MinHeight(0)
+	showDetail := cat.detailOpen && cat.selected >= 0 && cat.selected < len(cat.apps)
+	native.Row(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(p.Hairline).Children(func() {
+		native.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
+			w.nativeCatalogList(c, m, showDetail)
+		})
+		if showDetail {
+			native.Column(c).Width(296).Shrink(0).FillHeight().BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Children(func() {
+				w.nativeCatalogDetail(c, m)
+			})
 		}
 	})
 }
 
-func (w *MainWindow) nativeCatalogList(c *native.Context, m i18n.Messages) {
+func catalogIconSegmented(c *native.Context, selected *string, options []kit.SelectOption, label string) bool {
+	t, p := c.Theme(), kit.Colors(c)
+	index := 0
+	for i, option := range options {
+		if option.Value == *selected {
+			index = i
+		}
+	}
+	before := index
+	seg := native.SegmentedBase(c, &index, len(options))
+	seg.Track.Padding(3).Gap(2).Radius(kit.ControlRadius).Background(t.Surface).Label(label).
+		Children(func() {
+			for i, option := range options {
+				item := seg.Segment(i).Size(28, 26).Radius(kit.ItemRadius).
+					Justify(native.Center).AlignItems(native.Center).Label(option.Label).Tooltip(option.Label)
+				if i == index {
+					item.Background(p.Panel).TextColor(t.Text)
+					if t.Dark {
+						item.Background(t.SurfacePressed)
+					}
+				} else if item.Hovered() {
+					item.Background(t.SurfaceHover).TextColor(t.Text)
+				} else {
+					item.TextColor(t.TextMuted)
+				}
+				item.Children(func() {
+					if option.Icon != nil {
+						native.Icon(c, option.Icon).Size(15, 15)
+					}
+				})
+			}
+		})
+	if index != before && index < len(options) {
+		*selected = options[index].Value
+		return true
+	}
+	return false
+}
+
+func catalogIconSelect(c *native.Context, selected *string, options []kit.SelectOption, icon *native.SVG, label string, active bool) bool {
+	t, p := c.Theme(), kit.Colors(c)
+	before := *selected
+	sel := native.SelectBase(c, selected)
+	tip := label
+	for _, option := range options {
+		if option.Value == *selected {
+			tip = label + ": " + option.Label
+			break
+		}
+	}
+	b := sel.Trigger.Size(kit.ControlHeight, kit.ControlHeight).Radius(kit.ItemRadius).
+		Justify(native.Center).AlignItems(native.Center).Label(label).Tooltip(tip)
+	if active {
+		b.Background(p.Selected).TextColor(t.Text)
+	} else if b.Hovered() {
+		b.Background(t.SurfaceHover).TextColor(t.Text)
+	} else {
+		b.TextColor(t.TextMuted)
+	}
+	b.Children(func() {
+		native.Icon(c, icon).Size(16, 16)
+	})
+	sel.Popup(func(panel native.Element) {
+		panel.Margin(4, 0, 0, 0).Padding(4).Radius(kit.ControlRadius).Background(p.Panel).Border(1, t.Border).
+			Shadow(0, 8, 24, 0, native.RGBA(0, 0, 0, 0.16))
+		for _, option := range options {
+			item := sel.Item(option.Value).Padding(6, 10).Gap(8).Radius(kit.ItemRadius).AlignItems(native.Center)
+			chosen := option.Value == *selected
+			if item.Highlighted() {
+				item.Background(t.SurfaceHover)
+			}
+			item.Children(func() {
+				lbl := native.Text(c, option.Label).SingleLine().Grow(1).MinWidth(0)
+				if chosen {
+					lbl.FontWeight(500)
+					native.Icon(c, icons.Check).Size(14, 14).Shrink(0)
+				}
+			})
+		}
+	})
+	return *selected != before
+}
+
+func catalogColDivider(c *native.Context, width *float32, minW, maxW float32, label string) {
+	p, t := kit.Colors(c), c.Theme()
+	handle := native.Box(c).Size(9, 20).Shrink(0).Margin(0, -4, 0, -4).
+		Cursor(native.CursorResizeEW).Focusable().Role(native.RoleSplitter).
+		Label(label).Tooltip(label)
+	line := p.Hairline
+	if handle.Hovered() || handle.Pressed() {
+		line = t.Border
+	}
+	handle.Draw(func(painter *native.Painter, r native.Rect) {
+		painter.Fill(native.Rect{X: r.X + 4, Y: r.Y + 2, W: 1, H: r.H - 4}, line, 0)
+	})
+	if dx, _, ok := handle.Dragged(); ok && dx != 0 {
+		*width = min(max(minW, *width+dx), maxW)
+	}
+	if handle.Shortcut(0, native.KeyLeft) {
+		*width = max(minW, *width-12)
+	}
+	if handle.Shortcut(0, native.KeyRight) {
+		*width = min(maxW, *width+12)
+	}
+}
+
+func catalogToolbarIconToggle(c *native.Context, icon *native.SVG, label string, active bool, activeColor native.Color) native.Element {
+	p, t := kit.Colors(c), c.Theme()
+	b := native.ButtonBase(c).Size(kit.ControlHeight, kit.ControlHeight).Radius(kit.ItemRadius).
+		Justify(native.Center).AlignItems(native.Center).Label(label).Tooltip(label)
+	if active {
+		b.Background(p.Selected).TextColor(activeColor)
+	} else if b.Pressed() {
+		b.Background(t.SurfacePressed).TextColor(t.Text)
+	} else if b.Hovered() {
+		b.Background(t.SurfaceHover).TextColor(t.Text)
+	} else {
+		b.TextColor(t.TextMuted)
+	}
+	b.Children(func() {
+		native.Icon(c, icon).Size(16, 16)
+	})
+	return b
+}
+
+func formatInstallDate(raw string) string {
+	s := strings.TrimSpace(raw)
+	if len(s) == 8 && isAllDigits(s) {
+		return s[0:4] + "-" + s[4:6] + "-" + s[6:8]
+	}
+	if s == "" {
+		return "—"
+	}
+	return s
+}
+
+func isAllDigits(s string) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return len(s) > 0
+}
+
+func (w *MainWindow) nativeCatalogList(c *native.Context, m i18n.Messages, detailOpen bool) {
 	cat := &w.desktop.catalog
-	area := native.Column(c).Fill().Padding(12, 12, 12, 0).Gap(4)
+	p, theme := kit.Colors(c), c.Theme()
+	winW, _ := c.Size()
+	compact := detailOpen && winW < 1180
+
+	area := native.Column(c).Fill().MinHeight(0).Bind(&cat.tableArea)
+	tableW := cat.tableArea.Bounds(c).W
+	if cat.nameColWidth < 120 {
+		cat.nameColWidth = 220
+	}
+	if cat.verColWidth < 56 {
+		cat.verColWidth = 92
+	}
+	if cat.pubColWidth < 72 {
+		cat.pubColWidth = 140
+	}
+	if cat.sizeColWidth < 56 {
+		cat.sizeColWidth = 78
+	}
+	if cat.dateColWidth < 64 {
+		cat.dateColWidth = 88
+	}
+	var maxNameW, maxVerW, maxPubW, maxSizeW, maxDateW float32 = 420, 220, 320, 140, 160
+	if tableW > 0 {
+		maxNameW = max(140, tableW-260)
+		maxPubW = max(100, tableW-280)
+	}
+	cat.nameColWidth = min(cat.nameColWidth, maxNameW)
+	cat.verColWidth = min(cat.verColWidth, maxVerW)
+	cat.pubColWidth = min(cat.pubColWidth, maxPubW)
+	cat.sizeColWidth = min(cat.sizeColWidth, maxSizeW)
+	cat.dateColWidth = min(cat.dateColWidth, maxDateW)
+	nameW := cat.nameColWidth
+	verW := cat.verColWidth
+	pubW := cat.pubColWidth
+	sizeW := cat.sizeColWidth
+	dateW := cat.dateColWidth
+
 	area.Children(func() {
 		if cat.loading && len(cat.apps) == 0 {
 			native.Column(c).Fill().Justify(native.Center).AlignItems(native.Center).Padding(24).Children(func() {
-				kit.Help(c, m.CatalogScanning).TextAlign(native.Center)
+				kit.Loader(c)
 			})
 			return
 		}
@@ -324,47 +575,112 @@ func (w *MainWindow) nativeCatalogList(c *native.Context, m i18n.Messages) {
 			return
 		}
 
-		theme := c.Theme()
+		// Fixed sortable column header row with draggable dividers between every adjacent column.
+		native.Row(c).FillWidth().Shrink(0).Padding(8, 10+programScrollbarGutter, 8, 10).Gap(10).
+			BorderWidth(0, 0, 1, 0).BorderColor(p.Hairline).AlignItems(native.Center).Children(func() {
+			nameHeader := m.CatalogSortName
+			if cat.sortBy == string(model.SortByName) {
+				nameHeader += " ^"
+			}
+			nameBtn := native.ButtonBase(c).Width(nameW).Shrink(0).Justify(native.Start).
+				AlignItems(native.Center).Label(m.CatalogSortName)
+			if nameBtn.Children(func() {
+				kit.Caption(c, nameHeader).FontWeight(600).SingleLine()
+			}).Clicked() {
+				cat.sortBy = string(model.SortByName)
+				w.loadCatalogAsync(false)
+			}
+			catalogColDivider(c, &cat.nameColWidth, 120, maxNameW, m.ResizePanels)
+
+			kit.Caption(c, m.CatalogVersion).Width(verW).Shrink(0).FontWeight(600).SingleLine()
+			catalogColDivider(c, &cat.verColWidth, 56, maxVerW, m.ResizePanels)
+
+			if !compact {
+				kit.Caption(c, m.CatalogPublisher).Width(pubW).Shrink(0).FontWeight(600).SingleLine()
+				catalogColDivider(c, &cat.pubColWidth, 72, maxPubW, m.ResizePanels)
+			}
+
+			sizeHeader := m.CatalogSize
+			if cat.sortBy == string(model.SortBySize) {
+				sizeHeader += " ^"
+			}
+			sizeBtn := native.ButtonBase(c).Width(sizeW).Shrink(0).Justify(native.End).
+				AlignItems(native.Center).Label(m.CatalogSize)
+			if sizeBtn.Children(func() {
+				kit.Caption(c, sizeHeader).FontWeight(600).SingleLine().TextAlign(native.End)
+			}).Clicked() {
+				cat.sortBy = string(model.SortBySize)
+				w.loadCatalogAsync(false)
+			}
+
+			if !compact {
+				catalogColDivider(c, &cat.sizeColWidth, 56, maxSizeW, m.ResizePanels)
+				kit.Caption(c, m.CatalogColDate).Width(dateW).Shrink(0).FontWeight(600).SingleLine()
+				catalogColDivider(c, &cat.dateColWidth, 64, maxDateW, m.ResizePanels)
+				kit.Caption(c, m.CatalogColSource).Grow(1).Shrink(1).MinWidth(44).FontWeight(600).SingleLine().TextAlign(native.End)
+			}
+		})
+
+		prevSelected := cat.selected
 		listTheme := *theme
-		listTheme.Accent, listTheme.AccentText = kit.Colors(c).Selected, theme.Text
+		listTheme.Accent, listTheme.AccentText = p.Selected, theme.Text
 		c.SetTheme(&listTheme)
 		native.List(c, &cat.list, len(cat.apps), func(index int) {
 			c.SetTheme(theme)
 			defer c.SetTheme(&listTheme)
 			app := cat.apps[index]
-			native.Row(c).FillWidth().Padding(8, 10).Gap(10).AlignItems(native.Center).Children(func() {
-				if bmp := w.catalogIcon(app.IconCacheFile); bmp != nil {
-					native.Image(c, bmp).Size(24, 24).Shrink(0)
-				} else {
-					native.Icon(c, icons.WindowFrame).Size(24, 24).Shrink(0).TextColor(theme.TextMuted)
-				}
-				native.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-					native.Text(c, app.DisplayName).SingleLine().Ellipsis("…").Tooltip(app.DisplayName)
-					sub := strings.TrimSpace(app.Publisher)
-					if app.Version != "" {
-						if sub != "" {
-							sub += " · " + app.Version
-						} else {
-							sub = app.Version
+			row := native.Row(c).FillWidth().MinHeight(34).Padding(5, 10).Gap(10).AlignItems(native.Center)
+			if index%2 == 1 && index != cat.selected {
+				row.Background(theme.Surface.Mix(theme.Background, 0.55))
+			}
+			row.Children(func() {
+				native.Row(c).Width(nameW).Shrink(0).Gap(8).AlignItems(native.Center).Children(func() {
+					if bmp := w.catalogIcon(app.IconCacheFile); bmp != nil {
+						native.Image(c, bmp).Size(20, 20).Shrink(0)
+					} else {
+						native.Icon(c, icons.WindowFrame).Size(20, 20).Shrink(0).TextColor(theme.TextMuted)
+					}
+					name := native.Text(c, app.DisplayName).SingleLine().Ellipsis("…").Tooltip(app.DisplayName).Shrink(1).MinWidth(0)
+					if app.IsHidden {
+						name.TextColor(theme.TextMuted)
+					}
+					if w.callbacks.Runtime != nil {
+						if _, running := w.callbacks.Runtime.MatchApp(app.ExePath); running {
+							native.Box(c).Size(7, 7).Radius(kit.PillRadius).Background(theme.Success).Shrink(0)
 						}
 					}
-					if sub != "" {
-						kit.Caption(c, sub).SingleLine().Ellipsis("…")
+					if app.IsFavorite {
+						native.Icon(c, icons.Star).Size(12, 12).TextColor(theme.Warning).Shrink(0)
 					}
 				})
-				if app.IsFavorite {
-					kit.Badge(c, "★", kit.ToneWarning)
+				ver := app.Version
+				if ver == "" {
+					ver = "—"
 				}
-				if w.callbacks.Runtime != nil {
-					if _, running := w.callbacks.Runtime.MatchApp(app.ExePath); running {
-						kit.Badge(c, m.CatalogRunningBadge, kit.ToneSuccess)
+				kit.Caption(c, ver).Width(verW).Shrink(0).SingleLine().Ellipsis("…").Tooltip(ver)
+				if !compact {
+					pub := app.Publisher
+					if pub == "" {
+						pub = "—"
 					}
+					kit.Caption(c, pub).Width(pubW).Shrink(0).SingleLine().Ellipsis("…").Tooltip(pub)
 				}
-				label, tone := catalogSourceBadge(m, app.SourceType)
-				kit.Badge(c, label, tone)
+				sizeText := "—"
+				if app.EstimatedSizeKB > 0 {
+					sizeText = formatSizeKB(app.EstimatedSizeKB)
+				}
+				kit.Caption(c, sizeText).Width(sizeW).Shrink(0).SingleLine().TextAlign(native.End)
+				if !compact {
+					kit.Caption(c, formatInstallDate(app.InstallDate)).Width(dateW).Shrink(0).SingleLine()
+					srcLabel, _ := catalogSourceBadge(m, app.SourceType)
+					kit.Caption(c, srcLabel).Grow(1).Shrink(1).MinWidth(44).SingleLine().TextAlign(native.End)
+				}
 			})
-		}).Grow(1).MinHeight(0).Padding(0, programScrollbarGutter, 0, 0).Gap(4).Label(m.CatalogTab)
+		}).Grow(1).MinHeight(0).Padding(0, programScrollbarGutter, 0, 0).Gap(1).Label(m.CatalogTab)
 		c.SetTheme(theme)
+		if cat.selected != prevSelected && cat.selected >= 0 {
+			cat.detailOpen = true
+		}
 	})
 }
 
@@ -383,129 +699,172 @@ func (w *MainWindow) nativeCatalogDetail(c *native.Context, m i18n.Messages) {
 	if w.callbacks.Runtime != nil {
 		rwInfo, runningWin = w.callbacks.Runtime.MatchApp(app.ExePath)
 	}
+	t := c.Theme()
 
-	native.Scroll(c).Fill().Padding(16, 20).Children(func() {
-		native.Column(c).FillWidth().Gap(kit.GroupGap).Children(func() {
-			native.Column(c).FillWidth().Gap(8).Children(func() {
-				native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Wrap().Children(func() {
-					if bmp := w.catalogIcon(app.IconCacheFile); bmp != nil {
-						native.Image(c, bmp).Size(36, 36).Shrink(0)
-					} else {
-						native.Icon(c, icons.WindowFrame).Size(36, 36).Shrink(0).TextColor(c.Theme().TextMuted)
-					}
-					kit.Heading(c, app.DisplayName).Grow(1).Shrink(1).MinWidth(0)
-					if runningWin {
-						kit.Badge(c, m.CatalogRunningBadge, kit.ToneSuccess)
-					}
-					label, tone := catalogSourceBadge(m, app.SourceType)
-					kit.Badge(c, label, tone)
-					if app.CategoryID != "" {
-						kit.Badge(c, w.catalogCategoryName(app.CategoryID), kit.ToneNeutral)
-					}
-				})
-				if app.DisplayDescription != "" {
-					kit.Help(c, app.DisplayDescription)
+	native.Scroll(c).Fill().Padding(14, 16).Children(func() {
+		native.Column(c).FillWidth().Gap(12).Children(func() {
+			// Drawer Header: Icon + Name + Publisher + Close (X)
+			native.Row(c).FillWidth().Gap(10).AlignItems(native.Start).Children(func() {
+				if bmp := w.catalogIcon(app.IconCacheFile); bmp != nil {
+					native.Image(c, bmp).Size(40, 40).Shrink(0)
+				} else {
+					native.Icon(c, icons.WindowFrame).Size(40, 40).Shrink(0).TextColor(t.TextMuted)
 				}
-				native.Row(c).FillWidth().Gap(8).Wrap().AlignItems(native.Center).Children(func() {
-					canLaunch := w.callbacks.Launcher != nil && app.ExePath != ""
-					if kit.PrimaryButton(c, m.CatalogLaunch, icons.Play, false).Disabled(!canLaunch).Clicked() {
-						w.launchCatalogApp(app, false)
-					}
-					if kit.Button(c, m.CatalogRunAsAdmin, icons.Rocket, false).Disabled(!canLaunch || app.SourceType == "uwp").Clicked() {
-						w.launchCatalogApp(app, true)
-					}
-					if runningWin && w.callbacks.Runtime != nil {
-						if kit.Button(c, m.CatalogHideToTray, icons.Minimize, false).Clicked() {
-							w.hideRunningAppToTray(rwInfo)
-						}
-						topLabel := m.CatalogToggleTopMost
-						if rwInfo.AlwaysOnTop {
-							topLabel = m.CatalogUnpinTopMost
-						}
-						if kit.Button(c, topLabel, icons.WindowFrame, false).Clicked() {
-							w.toggleRunningAppTopMost(rwInfo.HWND)
-						}
-					}
-					locTarget := app.ExePath
-					if locTarget == "" || app.SourceType == "uwp" {
-						locTarget = app.InstallLocation
-					}
-					canOpenLoc := locTarget != "" && (w.callbacks.Launcher != nil || w.callbacks.OnOpenProgramLocation != nil)
-					if kit.Button(c, m.CatalogOpenLocation, icons.FolderOpen, false).Disabled(!canOpenLoc).Clicked() {
-						w.openCatalogLocation(app, locTarget)
-					}
-					if kit.Button(c, m.CatalogOpenRegistry, icons.Settings, false).Disabled(w.callbacks.Launcher == nil || app.RegistryKeyPath == "").Clicked() {
-						w.openCatalogRegistry(app)
-					}
-					favLabel := m.CatalogFavorite
-					if app.IsFavorite {
-						favLabel = m.CatalogUnfavorite
-					}
-					if kit.Button(c, favLabel, nil, false).Clicked() {
-						w.toggleCatalogFavorite(app)
-					}
-					if kit.Button(c, m.CatalogEdit, nil, false).Clicked() {
-						w.openCatalogEditModal(app)
-					}
-					managedLabel := m.CatalogAddToManaged
-					if inManaged {
-						managedLabel = m.CatalogAddedToManaged
-					}
-					if kit.Button(c, managedLabel, icons.Add, false).Disabled(inManaged || app.ExePath == "").Clicked() {
-						w.addCatalogAppToManaged(app)
-					}
-					if w.callbacks.Workbench != nil && app.ExePath != "" {
-						if kit.Button(c, m.WorkbenchSendToWorkbench, icons.Rocket, false).Clicked() {
-							w.sendCatalogAppToWorkbench(app)
-						}
-					}
-					hideLabel := m.CatalogHide
-					if app.IsHidden {
-						hideLabel = m.CatalogUnhide
-					}
-					if kit.Button(c, hideLabel, icons.Eye, false).Clicked() {
-						w.toggleCatalogHidden(app)
-					}
-					if w.callbacks.Uninstaller != nil {
-						if app.SourceType == "portable" {
-							if kit.QuietDangerButton(c, m.CatalogRemovePortable, icons.TrashBin, false).Clicked() {
-								w.openCatalogRemoveModal(app, true)
-							}
-						} else {
-							canUninstall := (app.SourceType == "uwp" && app.UWPPackageFullName != "") || strings.TrimSpace(app.UninstallString) != "" || strings.TrimSpace(app.QuietUninstallString) != ""
-							unLabel := m.CatalogUninstall
-							if cat.uninstalling {
-								unLabel = m.CatalogUninstalling
-							}
-							if kit.QuietDangerButton(c, unLabel, icons.TrashBin, cat.uninstalling).Disabled(!canUninstall || cat.uninstalling).Clicked() {
-								w.startCatalogUninstall(app)
-							}
-							if kit.QuietDangerButton(c, m.CatalogForceRemove, nil, false).Disabled(cat.uninstalling).Clicked() {
-								w.openCatalogRemoveModal(app, false)
-							}
-						}
+				native.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+					native.Text(c, app.DisplayName).FontSize(15).FontWeight(600).SingleLine().Ellipsis("…").Tooltip(app.DisplayName)
+					if app.Publisher != "" {
+						kit.Caption(c, app.Publisher).SingleLine().Ellipsis("…").Tooltip(app.Publisher)
 					}
 				})
+				if kit.IconButton(c, icons.Close, m.CatalogCancel).Clicked() {
+					cat.detailOpen = false
+				}
 			})
 
-			kit.Section(c, nil, m.CatalogDetailsTitle, "", func() {
-				kit.Panel(c, func() {
-					if app.Publisher != "" {
-						kit.Row(c, m.CatalogPublisher, "", func() { kit.Body(c, app.Publisher).Selectable() })
+			if app.DisplayDescription != "" {
+				kit.Caption(c, app.DisplayDescription)
+			}
+
+			// Primary Action: Launch (full width)
+			canLaunch := w.callbacks.Launcher != nil && app.ExePath != ""
+			if kit.PrimaryButton(c, m.CatalogLaunch, icons.Play, false).FillWidth().Disabled(!canLaunch).Clicked() {
+				w.launchCatalogApp(app, false)
+			}
+
+			// Secondary Row: Uninstall/Remove (flex) + Open Location (icon button)
+			locTarget := app.ExePath
+			if locTarget == "" || app.SourceType == "uwp" {
+				locTarget = app.InstallLocation
+			}
+			canOpenLoc := locTarget != "" && (w.callbacks.Launcher != nil || w.callbacks.OnOpenProgramLocation != nil)
+			native.Row(c).FillWidth().Gap(8).AlignItems(native.Center).Children(func() {
+				if w.callbacks.Uninstaller != nil {
+					if app.SourceType == "portable" {
+						if kit.QuietDangerButton(c, m.CatalogRemovePortable, icons.TrashBin, false).Grow(1).Clicked() {
+							w.openCatalogRemoveModal(app, true)
+						}
+					} else {
+						canUninstall := (app.SourceType == "uwp" && app.UWPPackageFullName != "") || strings.TrimSpace(app.UninstallString) != "" || strings.TrimSpace(app.QuietUninstallString) != ""
+						unLabel := m.CatalogUninstall
+						if cat.uninstalling {
+							unLabel = m.CatalogUninstalling
+						}
+						if kit.QuietDangerButton(c, unLabel, icons.TrashBin, cat.uninstalling).Grow(1).Disabled(!canUninstall || cat.uninstalling).Clicked() {
+							w.startCatalogUninstall(app)
+						}
 					}
+				}
+				if kit.Button(c, "", icons.FolderOpen, false).Size(kit.ControlHeight, kit.ControlHeight).Padding(0).
+					Label(m.CatalogOpenLocation).Tooltip(m.CatalogOpenLocation).Disabled(!canOpenLoc).Clicked() {
+					w.openCatalogLocation(app, locTarget)
+				}
+			})
+
+			// Grouped icon-only action strip (Launch/Window | Mark/Edit | System/Links | Danger).
+			divider := func() {
+				native.Box(c).Width(1).Height(16).Background(kit.Colors(c).Hairline).Margin(0, 2).Shrink(0)
+			}
+			native.Row(c).FillWidth().Gap(2).Wrap().AlignItems(native.Center).Children(func() {
+				// Group 1: Launch / Window control
+				if catalogDrawerIconBtn(c, icons.Shield, m.CatalogRunAsAdmin, false, t.Text, !canLaunch || app.SourceType == "uwp").Clicked() {
+					w.launchCatalogApp(app, true)
+				}
+				if runningWin && w.callbacks.Runtime != nil {
+					if catalogDrawerIconBtn(c, icons.Minimize, m.CatalogHideToTray, false, t.Success, false).Clicked() {
+						w.hideRunningAppToTray(rwInfo)
+					}
+					topTip := m.CatalogToggleTopMost
+					if rwInfo.AlwaysOnTop {
+						topTip = m.CatalogUnpinTopMost
+					}
+					if catalogDrawerIconBtn(c, icons.Pin, topTip, rwInfo.AlwaysOnTop, t.Accent, false).Clicked() {
+						w.toggleRunningAppTopMost(rwInfo.HWND)
+					}
+				}
+				divider()
+				// Group 2: Bookmark / Edit / Visibility
+				favTip := m.CatalogFavorite
+				if app.IsFavorite {
+					favTip = m.CatalogUnfavorite
+				}
+				if catalogDrawerIconBtn(c, icons.Star, favTip, app.IsFavorite, t.Warning, false).Clicked() {
+					w.toggleCatalogFavorite(app)
+				}
+				if catalogDrawerIconBtn(c, icons.Pen, m.CatalogEdit, false, t.Text, false).Clicked() {
+					w.openCatalogEditModal(app)
+				}
+				hideTip := m.CatalogHide
+				if app.IsHidden {
+					hideTip = m.CatalogUnhide
+				}
+				if catalogDrawerIconBtn(c, icons.Eye, hideTip, app.IsHidden, t.Text, false).Clicked() {
+					w.toggleCatalogHidden(app)
+				}
+				divider()
+				// Group 3: Registry / Managed list / Workbench
+				if catalogDrawerIconBtn(c, icons.Settings, m.CatalogOpenRegistry, false, t.Text, w.callbacks.Launcher == nil || app.RegistryKeyPath == "").Clicked() {
+					w.openCatalogRegistry(app)
+				}
+				managedTip := m.CatalogAddToManaged
+				if inManaged {
+					managedTip = m.CatalogAddedToManaged
+				}
+				if catalogDrawerIconBtn(c, icons.Add, managedTip, inManaged, t.Success, inManaged || app.ExePath == "").Clicked() {
+					w.addCatalogAppToManaged(app)
+				}
+				if w.callbacks.Workbench != nil && app.ExePath != "" {
+					if catalogDrawerIconBtn(c, icons.Rocket, m.WorkbenchSendToWorkbench, false, t.Text, false).Clicked() {
+						w.sendCatalogAppToWorkbench(app)
+					}
+				}
+				if w.callbacks.Uninstaller != nil && app.SourceType != "portable" {
+					divider()
+					// Group 4: Destructive
+					if catalogDrawerIconBtn(c, icons.TrashBin, m.CatalogForceRemove, false, t.Danger, cat.uninstalling).TextColor(t.Danger).Clicked() {
+						w.openCatalogRemoveModal(app, false)
+					}
+				}
+			})
+
+			// Reset drawer subtab when switching apps.
+			if cat.detailFor != app.AppID {
+				cat.detailFor = app.AppID
+				cat.detailTab = 0
+			}
+			// SayIt-style underline tabs below the icon action strip: 详情 | 启动与计划 | 程序信息.
+			kit.SubTabs(c, &cat.detailTab, []string{m.CatalogDetailsTitle, m.CommonSettings, m.MoreSettings}, func(apply func()) {
+				w.commitNativeEdits()
+				apply()
+			})
+
+			managedIdx := w.findManagedAppIndex(app.ExePath)
+			switch cat.detailTab {
+			case 0:
+				native.Column(c).FillWidth().Gap(8).Children(func() {
 					if app.Version != "" {
-						kit.Row(c, m.CatalogVersion, "", func() { kit.Mono(c, app.Version).Selectable() })
+						catalogMetaRow(c, m.CatalogVersion, app.Version, true)
 					}
 					if app.EstimatedSizeKB > 0 {
-						kit.Row(c, m.CatalogSize, "", func() { kit.Mono(c, formatSizeKB(app.EstimatedSizeKB)).Selectable() })
+						catalogMetaRow(c, m.CatalogSize, formatSizeKB(app.EstimatedSizeKB), true)
+					}
+					if app.Publisher != "" {
+						catalogMetaRow(c, m.CatalogPublisher, app.Publisher, false)
+					}
+					if app.InstallDate != "" {
+						catalogMetaRow(c, m.CatalogColDate, formatInstallDate(app.InstallDate), true)
+					}
+					srcLabel, _ := catalogSourceBadge(m, app.SourceType)
+					catalogMetaRow(c, m.CatalogColSource, srcLabel, false)
+					if app.CategoryID != "" {
+						catalogMetaRow(c, m.CatalogCategory, w.catalogCategoryName(app.CategoryID), false)
 					}
 					if app.LaunchCount > 0 {
-						kit.Row(c, m.CatalogLaunchCount, "", func() { kit.Mono(c, strconv.Itoa(app.LaunchCount)).Selectable() })
+						catalogMetaRow(c, m.CatalogLaunchCount, strconv.Itoa(app.LaunchCount), true)
 					}
 					if app.ExePath != "" {
 						kit.Stack(c, m.CatalogExePath, "", func() { kit.Mono(c, app.ExePath).Selectable() })
 					}
-					if app.InstallLocation != "" {
+					if app.InstallLocation != "" && !strings.EqualFold(app.InstallLocation, app.ExePath) {
 						kit.Stack(c, m.CatalogInstallLocation, "", func() { kit.Mono(c, app.InstallLocation).Selectable() })
 					}
 					if app.RegistryKeyPath != "" {
@@ -515,8 +874,96 @@ func (w *MainWindow) nativeCatalogDetail(c *native.Context, m i18n.Messages) {
 						kit.Stack(c, m.CatalogUninstallCmd, "", func() { kit.Mono(c, app.UninstallString).Selectable() })
 					}
 				})
-			})
+			case 1:
+				if managedIdx < 0 {
+					native.Column(c).FillWidth().Padding(16, 8).Gap(10).AlignItems(native.Center).Children(func() {
+						kit.Help(c, m.CatalogAddToManaged).TextAlign(native.Center)
+						if kit.PrimaryButton(c, m.CatalogAddToManaged, icons.Add, false).Disabled(app.ExePath == "").Clicked() {
+							w.addCatalogAppToManaged(app)
+						}
+					})
+				} else {
+					entry := &w.settings.ManagedApps[managedIdx]
+					native.Column(c).Key("cat-sched-"+entry.ID).FillWidth().Gap(kit.GroupGap).Children(func() {
+						kit.Group(c, icons.Rocket, m.LaunchBehavior, "", func() {
+							w.nativeStartMode(c, m, entry)
+						})
+						w.nativeSchedule(c, m, entry)
+					})
+				}
+			case 2:
+				if managedIdx < 0 {
+					native.Column(c).FillWidth().Padding(16, 8).Gap(10).AlignItems(native.Center).Children(func() {
+						kit.Help(c, m.CatalogAddToManaged).TextAlign(native.Center)
+						if kit.PrimaryButton(c, m.CatalogAddToManaged, icons.Add, false).Disabled(app.ExePath == "").Clicked() {
+							w.addCatalogAppToManaged(app)
+						}
+					})
+				} else {
+					entry := &w.settings.ManagedApps[managedIdx]
+					native.Column(c).Key("cat-info-"+entry.ID).FillWidth().Gap(8).Children(func() {
+						kit.Panel(c, func() {
+							nativeInputField(c, m.ProgramName, "", true, func(handle *native.Handle) { w.nativeProgramName(c, m, entry, handle) })
+							nativeInputField(c, m.ManagedAppArgs, m.ManagedArgsHint, true, func(handle *native.Handle) {
+								input := kit.TextInput(c, &entry.Args).FillWidth().Placeholder(m.ManagedArgsPlaceholder).Label(m.ManagedAppArgs).Bind(handle)
+								if input.Changed() {
+									w.desktop.argsDirty = true
+								}
+								if input.Submitted() {
+									w.commitNativeEdits()
+								} else if !input.Focused() && w.desktop.argsDirty {
+									w.desktop.frameBlurCommits = append(w.desktop.frameBlurCommits, w.commitNativeEdits)
+								}
+							})
+							nativeInputField(c, m.ManagedWorkingDirectory, m.ManagedWorkingDirectoryHint, true, func(handle *native.Handle) {
+								input := kit.TextInput(c, &entry.WorkingDirectory).FillWidth().Label(m.ManagedWorkingDirectory).Bind(handle)
+								if input.Changed() {
+									w.desktop.workingDirectoryDirty = true
+								}
+								if input.Submitted() {
+									w.commitNativeEdits()
+								} else if !input.Focused() && w.desktop.workingDirectoryDirty {
+									w.desktop.frameBlurCommits = append(w.desktop.frameBlurCommits, w.commitNativeEdits)
+								}
+							})
+						})
+					})
+				}
+			}
 		})
+	})
+}
+
+func catalogDrawerIconBtn(c *native.Context, icon *native.SVG, label string, active bool, activeColor native.Color, disabled bool) native.Element {
+	p, t := kit.Colors(c), c.Theme()
+	b := native.ButtonBase(c).Size(28, 28).Radius(kit.ItemRadius).
+		Justify(native.Center).AlignItems(native.Center).Label(label).Tooltip(label)
+	if disabled {
+		b.Disabled(true).TextColor(t.TextMuted)
+	} else if active {
+		b.Background(p.Selected).TextColor(activeColor)
+	} else if b.Pressed() {
+		b.Background(t.SurfacePressed).TextColor(t.Text)
+	} else if b.Hovered() {
+		b.Background(t.SurfaceHover).TextColor(t.Text)
+	} else {
+		b.TextColor(t.TextMuted)
+	}
+	b.Children(func() {
+		native.Icon(c, icon).Size(15, 15)
+	})
+	return b
+}
+
+func catalogMetaRow(c *native.Context, label, value string, mono bool) {
+	native.Row(c).FillWidth().Gap(8).AlignItems(native.Center).Children(func() {
+		kit.Caption(c, label).Shrink(0)
+		native.Spacer(c)
+		if mono {
+			kit.Mono(c, value).SingleLine().Ellipsis("…").Selectable().Tooltip(value)
+		} else {
+			native.Text(c, value).FontSize(kit.CaptionSize(c)).FontWeight(500).SingleLine().Ellipsis("…").Selectable().Tooltip(value)
+		}
 	})
 }
 
@@ -664,17 +1111,21 @@ func (w *MainWindow) saveCatalogEditModal() {
 	}()
 }
 
-func (w *MainWindow) isAppInManagedList(exePath string) bool {
+func (w *MainWindow) findManagedAppIndex(exePath string) int {
 	target := strings.ToLower(strings.TrimSpace(exePath))
 	if target == "" {
-		return false
+		return -1
 	}
-	for _, entry := range w.settings.ManagedApps {
+	for i, entry := range w.settings.ManagedApps {
 		if strings.ToLower(strings.TrimSpace(entry.ExePath)) == target {
-			return true
+			return i
 		}
 	}
-	return false
+	return -1
+}
+
+func (w *MainWindow) isAppInManagedList(exePath string) bool {
+	return w.findManagedAppIndex(exePath) >= 0
 }
 
 func (w *MainWindow) addCatalogAppToManaged(app model.MergedApp) {

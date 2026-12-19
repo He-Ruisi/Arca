@@ -36,8 +36,8 @@ func TestNirSoftTab_RendersCatalogAndAVWarnings(t *testing.T) {
 	if err := tt.Click(m.NirSoftTab); err != nil {
 		t.Fatalf("Click(%q) error = %v", m.NirSoftTab, err)
 	}
-	if w.desktop.pageTab != 4 {
-		t.Fatalf("pageTab = %d, want 4", w.desktop.pageTab)
+	if w.desktop.pageTab != pageNirSoft {
+		t.Fatalf("pageTab = %d, want %d", w.desktop.pageTab, pageNirSoft)
 	}
 
 	tools, err := svc.ListTools(context.Background(), "看端口", "all")
