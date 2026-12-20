@@ -3,44 +3,117 @@ name: Release
 on:
   push:
     tags:
-      - "v*"
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  build-windows:
     runs-on: windows-latest
-
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.inputs.tag }}"
+          if (-not $tag) { $tag = "${{ github.ref_name }}" }
+          $num = $tag.TrimStart('v')
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "num=$num" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: true
 
-      - name: Determine version
-        id: version
+      - name: Vet and test core packages
         shell: pwsh
         run: |
-          $ver = "${{ github.ref_name }}"
-          Write-Host "Version: $ver"
-          "version=$ver" >> $env:GITHUB_OUTPUT
+          $env:CGO_ENABLED = '0'
+          go vet ./...
+          go test -count=1 ./internal/config ./internal/i18n ./internal/win32 ./internal/service ./internal/store ./internal/nirsoft
 
-      - name: Build release package
+      - name: Build Windows x64 and ARM64 binaries
         shell: pwsh
         run: |
-          choco install nsis --no-progress -y
-          ./build/package.ps1 -OutputDir dist -Version "${{ steps.version.outputs.version }}"
+          $env:CGO_ENABLED = '0'
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $num = "${{ steps.ver.outputs.num }}"
+          New-Item -ItemType Directory -Force release, payload-x64, payload-arm64 | Out-Null
+
+          $env:GOOS = 'windows'
+          $env:GOARCH = 'amd64'
+          go build -ldflags "-H=windowsgui -s -w -X arca/internal/version.Number=$num" -o payload-x64/Arca.exe ./cmd/wintray
+          Copy-Item LICENSE, README.md, README.en.md payload-x64/
+          Compress-Archive -Path payload-x64/* -DestinationPath "release/Arca-$tag-Portable-x64.zip" -Force
+
+          $env:GOARCH = 'arm64'
+          go build -ldflags "-H=windowsgui -s -w -X arca/internal/version.Number=$num" -o payload-arm64/Arca.exe ./cmd/wintray
+          Copy-Item LICENSE, README.md, README.en.md payload-arm64/
+          Compress-Archive -Path payload-arm64/* -DestinationPath "release/Arca-$tag-Portable-arm64.zip" -Force
+
+      - name: Build NSIS Setup Installer (x64)
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $num = "${{ steps.ver.outputs.num }}"
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis -y --no-progress
+            $env:Path += ";C:\Program Files (x86)\NSIS"
+          }
+          $payload = (Resolve-Path payload-x64).Path
+          $out = Join-Path (Resolve-Path release).Path "Arca-$tag-Setup-x64.exe"
+          makensis /DARCA_VERSION="$num" /DARCA_PAYLOAD_DIR="$payload" /DARCA_OUTPUT="$out" build\arca-installer.nsi
+
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $lines = Get-ChildItem release -File | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          }
+          $lines | Out-File -FilePath release/SHA256SUMS.txt -Encoding ascii
+
+      - name: Generate Release Notes (FlClash style)
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $base = "https://github.com/${{ github.repository }}/releases/download/$tag"
+          @"
+          ## Download based on your OS
+
+          | OS | Download |
+          | :--- | :--- |
+          | **Windows** | [![Setup x64](https://img.shields.io/badge/Setup-x64-0284c7?style=flat-square&logo=windows)]($base/Arca-$tag-Setup-x64.exe)<br>[![Portable x64](https://img.shields.io/badge/Portable-x64-0ea5e9?style=flat-square&logo=windows)]($base/Arca-$tag-Portable-x64.zip)<br>[![Portable ARM64](https://img.shields.io/badge/Portable-ARM64-38bdf8?style=flat-square&logo=windows)]($base/Arca-$tag-Portable-arm64.zip) |
+          | **macOS** | ![Apple Silicon](https://img.shields.io/badge/DMG-Apple%20Silicon%20(Coming%20Soon)-6b7280?style=flat-square&logo=apple)<br>![Intel x64](https://img.shields.io/badge/DMG-Intel%20x64%20(Coming%20Soon)-9ca3af?style=flat-square&logo=apple) |
+
+          ---
+
+          ### Notes / 使用提示
+          - **SmartScreen**: Arca is an open-source build without a commercial EV certificate. If Windows Defender SmartScreen prompts on first launch, click **More info → Run anyway** (or verify checksums via `SHA256SUMS.txt`).
+          - **Integrity check**:
+            ```powershell
+            Get-FileHash .\Arca-$tag-Setup-x64.exe -Algorithm SHA256
+            ```
+          - **macOS**: Native `darwin` support (`/Applications` + Homebrew upgrades) is planned for a future release.
+
+          See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for full release notes.
+          "@ | Out-File -FilePath release-notes.md -Encoding utf8
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
-          fail_on_unmatched_files: true
-          files: |
-            publish/WinTray-Portable.zip
-            publish/WinTray-Setup.exe
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Arca ${{ steps.ver.outputs.tag }}
+          body_path: release-notes.md
+          files: release/*

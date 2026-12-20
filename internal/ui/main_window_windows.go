@@ -279,9 +279,16 @@ func (w *MainWindow) ShowMainWindow() {
 			primaryWork := mygo.Screen.PrimaryDisplay().WorkArea
 			initW, initH, minW, minH := computeAdaptiveWindowSize(primaryWork.Width, primaryWork.Height)
 			w.desktop.window = mygo.NewWindow(mygo.WindowOptions{
-				Title: i18n.For(w.settings.Language).WindowTitle,
-				Width: initW, Height: initH, UseContentSize: true,
-				StateKey: "main", Hidden: true, Content: native.View(w.nativeView),
+				Title:             i18n.For(w.settings.Language).WindowTitle,
+				Width:             initW,
+				Height:            initH,
+				UseContentSize:    true,
+				TitleBarStyle:     mygo.TitleBarHidden,
+				TitleBarHeight:    windowTitleBarHeight,
+				HideWindowButtons: true,
+				StateKey:          "main",
+				Hidden:            true,
+				Content:           native.View(w.nativeView),
 			})
 			window := w.desktop.window
 			// Minimum size includes the current Windows title bar and borders;

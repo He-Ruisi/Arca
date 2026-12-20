@@ -261,6 +261,7 @@ func DefaultSettings() Settings {
 	return Settings{
 		SchemaVersion:                 4,
 		Language:                      "zh-CN",
+		RadiusLevel:                   "md",
 		RunAtLogon:                    true,
 		StartMinimizedToTray:          true,
 		ExitAfterManagedAppsCompleted: true,

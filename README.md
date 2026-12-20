@@ -1,51 +1,115 @@
 <div align="center">
-  <img src="internal/branding/assets/logo.png" alt="Arca 标志" width="88">
-  <h1>Arca</h1>
-  <p>基于 WinTray 演进的轻量级原生 Windows 本地应用商店与极客工具中心。</p>
-  <p>
-    <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 和 11">
-    <img src="https://img.shields.io/badge/Go-Pure%20Go%20%2B%20MyGo-00ADD8" alt="Pure Go + MyGo">
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-238636" alt="MIT 许可证"></a>
-  </p>
-  <p>简体中文 · <a href="README.en.md">English (上游 WinTray 说明)</a></p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/arca-wordmark-light.svg">
+  <img src="docs/brand/arca-wordmark.svg" width="300" alt="Arca">
+</picture>
+
+# Arca
+
+**现代 Windows 本地应用、快捷工作台与极客工具中心。**
+
+*Windows 10 / 11 · x64 · 纯 Go + MyGo 原生绘制 · 零 WebView · 零 CGO*
+
+<p>
+  <a href="https://github.com/He-Ruisi/Arca/releases/latest"><img src="https://img.shields.io/github/v/release/He-Ruisi/Arca?style=flat-square&color=18181b&label=Release" alt="Latest Release"></a>
+  <a href="https://github.com/He-Ruisi/Arca/releases/latest"><img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0d9488?style=flat-square" alt="Platform"></a>
+  <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-Pure%20Go%20%7C%20CGO%3D0-00ADD8?style=flat-square" alt="Pure Go"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/He-Ruisi/Arca?style=flat-square&color=64748b" alt="License"></a>
+</p>
+
+<p>
+  <a href="https://github.com/He-Ruisi/Arca/releases/latest"><strong>⬇️ 下载最新正式版</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/He-Ruisi/Arca/issues">反馈问题</a> &nbsp;·&nbsp;
+  <a href="docs/PRD.md">产品需求</a> &nbsp;·&nbsp;
+  <a href="docs/task.md">开发进度</a>
+</p>
+
+<p>
+  <strong>简体中文</strong> &nbsp;|&nbsp; <a href="README.en.md">English</a>
+</p>
+
 </div>
 
-## 项目说明
+> [!IMPORTANT]
+> **💖 喜欢 Arca？点个 Star 就是最好的支持！**
+> Arca 坚持 **100% 免费开源、无广告、零弹窗、零浏览器内核**。基于开源项目 WinTray 演进而来，全面采用 **纯 Go + MyGo 原生即时模式绘制** 与纯 Go SQLite（`modernc.org/sqlite`）。如果它让你的 Windows 桌面更清爽、更高效，欢迎点亮 Star！
 
-**Arca** 基于开源项目 [WinTray](https://github.com/OUBIGFA/WinTray) 的纯 Go 原生框架演进，沿用 **Go + MyGo 原生绘制**技术栈（零 React、零 WebView），致力于将日常软件管理与极客工具集于一身：
+---
 
-1. **统一本地应用商店**：像逛应用商店一样管理注册表已安装程序、Microsoft Store (UWP) 应用，以及散落在硬盘各处的绿色便携 `.exe`。
-2. **Geek 级安全卸载器**：对标 Geek Uninstaller，支持卸载子进程树追踪、保守式残留扫描、一键强力清理，以及全流程“移入回收站”防误删保护。
-3. **运行态窗口与托盘托管**：完整继承 WinTray 的核心能力——支持程序启动编排、运行状态识别、窗口一键收入系统托盘、Win11 托盘图标收纳，以及程序退出时自动恢复所有隐藏窗口。
-4. **NirSoft 极客工具商店**：采用 Scoop 式纯元数据清单与官方直链按需下载，结合中文故障排查场景检索与杀软误报引导提示。
+## ✨ 核心亮点
 
-## 技术栈亮点
+- **⚡ 纯 Go + MyGo 原生绘制**：无 React、无 TypeScript、无 Electron、无 WebView2，`CGO_ENABLED=0` 单文件直出；针对 Windows 11 自动启用脏矩形 CPU 渲染策略，轻巧流畅、常驻低占用。
+- **🗂️ 多工作区工作台 + 免插件书签导入**：支持创建多个工作区（侧栏二级菜单展开，折叠后自动抬升至顶栏），统一收纳应用、网址与文件夹；内置 Omnibox（搜索/粘贴网址或路径回车即添）、文件/文件夹拖放解析、**直读 Edge / Chrome / Brave / Vivaldi 书签文件夹一键转工作区**、三级 Favicon 抓取 + 32/24 位 BMP-in-ICO 纯 Go 解码，以及莫兰迪色首字母兜底底座。
+- **📦 本地应用中心 + `winget` 一键升级**：聚合注册表安装版、Microsoft Store（UWP）与自定义绿色软件目录，异步提取缓存图标；全列可拖拽调整宽度、分组纯图标工具栏，内嵌 `sayit` 式分栏详情抽屉（`详情 / 启动与计划 / 程序信息`）；后台静默调用系统 **`winget upgrade`** 自动检测可更新版本并支持一键静默升级。
+- **🛡️ 极客级安全卸载**：全程拒绝永久删除——卸载残留与绿色软件移除一律调用 Win32 回收站 API（`SHFileOperationW`）移入回收站，并内置系统核心路径保护黑名单与二次确认弹窗。
+- **🪟 窗口/托盘运行时托管 & 全局热键**：实时标识运行中应用，支持一键收入托盘、窗口置顶/取消置顶、关闭进程；内置全局快捷键 `Alt+Shift+A`（呼出/隐藏 Arca）与 `Alt+Shift+H`（隐藏当前前台窗口到托盘），退出时自动恢复所有隐藏窗口与收纳托盘图标。
+- **🧰 NirSoft 极客库（纯元数据清单）**：不打包任何第三方可执行文件，内置 21 款高频排障工具元数据，支持按**中文故障场景**（如看端口、蓝屏、右键卡顿）与拼音搜索，按需从 `nirsoft.net` 官网下载解压（含 SHA-256 校验与 Zip-Slip 防护），高敏感工具自带杀软误报提醒与受管目录复制。
+- **🎨 6 套现代极简配色 + 4 档圆角程度**：内置 `清爽白`、`沉浸黑`、`薄荷青`、`暖杏色`、`暮光紫`、`暖砂金` 6 套配色与 `直角 / 微圆 / 标准 / 大圆` 4 档圆角联动（默认**标准**），设置页顶部完整展示当前设备型号与 CPU 信息。
 
-- **100% 纯 Go 原生界面**：直接基于 `github.com/egoist/mygo`（`mygo/ui`）与自建 `internal/ui/kit` 组件库绘制，彻底告别浏览器套壳，启动迅速、内存占用低。
-- **纯 Go 构建（`CGO_ENABLED=0`）**：Go 主程序零 CGO 依赖，计划采用纯 Go SQLite 驱动 `modernc.org/sqlite` 持久化数据。
-- **数据分离与安全护栏**：机器扫描态与用户自定义配置分表保存，重扫不丢失重命名/分类/收藏；文件清理一律通过 Win32 回收站 API 移入回收站，并内置系统目录防误删黑名单。
+---
 
-## 开发路线图（Roadmap）
+## 🧩 核心功能
 
-- **Milestone v0.1 — 本地应用商店 + Geek 安全卸载器**：注册表 / UWP / 绿色软件多源扫描、异步图标缓存、卡片启动与右键管理、Job Object 卸载追踪与回收站残留清理。
-- **Milestone v0.2 — 运行态窗口与托盘托管融合**：复用并整合 WinTray 的窗口托管、托盘收纳与启动规则，提供卡片运行状态指示与退出自动恢复兜底。
-- **Milestone v0.3 — NirSoft 极客工具商店**：引入纯元数据清单索引、中文场景搜索、按需直链下载解压与杀软风控提示。
+| 模块 | 能力说明 |
+| :--- | :--- |
+| **🚀 工作台** | 多工作区管理、分组卡片与全平铺视图一键切换、Omnibox 搜索/快添、文件拖放、一键打开整组、**免插件导入浏览器书签文件夹**、保留书签原始标题与手动刷新图标、编辑弹窗自动识别类型与折叠高级设置。 |
+| **📦 本地应用** | 多源扫描（Win32 / UWP / 绿色目录）、拼音搜索、三组纯图标工具栏、全列可拖拽调整宽度、**`winget` 更新检测与一键静默升级**、内嵌启动编排与时间计划分栏、提权运行、直达注册表、回收站安全卸载与残留扫描。 |
+| **🧰 极客库** | 21 款精选 NirSoft 系统排障工具（纯元数据清单），中文故障场景搜索、按需官方下载解压、SHA-256 与 Zip-Slip 安全防护、杀软误报前置提示。 |
+| **🪟 托盘与启动编排** | 继承 WinTray 成熟的开机自启、延迟/间隔编排、计划任务、微信/QQ 登录等待与托盘图标收纳桥接能力，程序退出自动兜底恢复隐藏窗口与托盘图标。 |
+| **🎨 主题与设置** | 6 套极简配色圆形色环（选中展开名称）、4 档圆角联动（外框 / 面板 / 控件同步变化）、中英双语切换、全局快捷键速查、日志与重置数据入口。 |
 
-> 详细需求请参见 [docs/PRD.md](docs/PRD.md)，开发与架构规范请参见 [AGENTS.md](AGENTS.md)。
+---
 
-## 开发与构建
+## 🚀 快速开始
 
-在 Windows 环境下，使用纯 Go 模式编译并运行基础测试：
+### 环境与本地运行
 
 ```powershell
-$env:CGO_ENABLED = '0'
-go build ./cmd/wintray
-go test ./...
+# 1. 开发热运行（自动构建并启动）
+task dev
+
+# 2. 编译无黑窗发布版（输出至 dist/Arca.exe）
+task build
+
+# 3. 启动已构建的应用
+task run
 ```
 
-如需构建 Windows 11 托盘图标收纳所需的独立原生辅助组件（`native/traybridge`），请参阅 [build/README.md](build/README.md) 与 [native/README.md](native/README.md)。
+也可以直接双击运行 `dist/Arca.exe`。首次启动后可通过系统托盘图标或全局快捷键 **`Alt + Shift + A`** 随时呼出/隐藏主窗口。
 
-## 来源与许可
+### 全局快捷键
 
-- 本项目基于 [WinTray](https://github.com/OUBIGFA/WinTray) 开源代码演进，遵循 [MIT 许可证](LICENSE)。
-- 界面线性图标来源于 480 Design 设计的 Solar 图标集，遵循 CC BY 4.0 协议（[internal/ui/icons/LICENSE.solar](internal/ui/icons/LICENSE.solar)）。
+| 快捷键 | 功能 |
+| :--- | :--- |
+| `Alt + Shift + A` | 呼出或隐藏 Arca 主窗口 |
+| `Alt + Shift + H` | 将当前前台窗口快速隐藏到系统托盘 |
+
+---
+
+## 🏗️ 技术架构与源码构建
+
+Arca 坚持 **纯 Go + 原生 UI、零 WebView、零 CGO** 架构：
+
+- **主程序与 UI 层**：`Go` + `github.com/egoist/mygo`（`mygo/ui` 原生即时模式 UI）+ `internal/ui/kit`
+- **本地持久化**：`modernc.org/sqlite`（纯 Go SQLite，机器态 `scanned_apps` 与用户态 `user_overrides` 严格分离）
+- **Win32 底层隔离**：`internal/win32/`（注册表扫描、图标 PNG 缓存、PE 解析、回收站、`winget` 静默调用、窗口控制、硬件信息读取）
+- **独立辅助组件**：`native/traybridge/`（Win11 托盘收纳独立构建，不通过 CGO 链接进 Go 主程序）
+
+```powershell
+# 静态检查
+$env:CGO_ENABLED='0'
+go vet ./...
+
+# 运行核心单元测试
+$env:CGO_ENABLED='0'
+go test -count=1 ./internal/win32 ./internal/service ./internal/store ./internal/config ./internal/i18n ./internal/nirsoft ./internal/ui
+```
+
+---
+
+## ⚖️ 安全护栏、许可与反馈
+
+- **安全原则**：严禁永久删除用户文件（统一走 Windows 回收站）；内置系统根目录保护白名单；不内置任何第三方闭源或敏感工具二进制。
+- **开源许可**：详情见 [LICENSE](LICENSE)。
+- **问题反馈**：欢迎在 [GitHub Issues](https://github.com/He-Ruisi/Arca/issues) 提交建议或缺陷报告，附上 **Arca 版本、Windows 版本、复现步骤与截图**。

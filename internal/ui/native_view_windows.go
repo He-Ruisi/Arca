@@ -91,14 +91,21 @@ func (w *MainWindow) nativeView(c *native.Context) {
 	m := i18n.For(w.settings.Language)
 	p, t := kit.Colors(c), c.Theme()
 	frameR := kit.FrameRadius(w.settings.RadiusLevel)
+	contentTopPad := float32(10)
+	if w.desktop.window != nil {
+		contentTopPad = 0
+	}
 	var dropped, replacement []string
-	native.Row(c).Fill().Background(p.Sidebar).Children(func() {
-		w.nativeSidebar(c, m)
-		native.Column(c).Grow(1).MinWidth(0).FillHeight().Padding(10, 10, 10, 0).Children(func() {
-			native.Column(c).Grow(1).MinHeight(0).FillWidth().
-				Background(t.Background).Radius(frameR).Border(1, t.Border).Clip().Children(func() {
-				w.nativeHeader(c, m)
-				dropped, replacement = w.nativePageContent(c, m)
+	native.Column(c).Fill().Background(p.Sidebar).Children(func() {
+		w.nativeTitleBar(c)
+		native.Row(c).Grow(1).MinHeight(0).FillWidth().Background(p.Sidebar).Children(func() {
+			w.nativeSidebar(c, m)
+			native.Column(c).Grow(1).MinWidth(0).FillHeight().Padding(contentTopPad, 10, 10, 0).Children(func() {
+				native.Column(c).Grow(1).MinHeight(0).FillWidth().
+					Background(t.Background).Radius(frameR).Border(1, t.Border).Padding(2).Children(func() {
+					w.nativeHeader(c, m)
+					dropped, replacement = w.nativePageContent(c, m)
+				})
 			})
 		})
 	})
