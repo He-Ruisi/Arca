@@ -1,13 +1,10 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/arca-wordmark-light.svg">
-  <img src="docs/brand/arca-wordmark.svg" width="300" alt="Arca">
-</picture>
+<img src="docs/brand/arca-logo.png" width="88" alt="Arca">
 
 # Arca
 
-**A modern Windows local app catalog, shortcut workbench, and geek utility hub.**
+**A modern Windows local app catalog, shortcut workbench, and geek utility hub**
 
 *Windows 10 / 11 · x64 & ARM64 · Pure Go + MyGo Native UI · Zero WebView · Zero CGO*
 
@@ -19,7 +16,7 @@
 </p>
 
 <p>
-  <a href="https://github.com/He-Ruisi/Arca/releases/latest"><strong>⬇️ Download Latest Release</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/He-Ruisi/Arca/releases/latest"><strong>Download Latest Release</strong></a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp;
   <a href="https://github.com/He-Ruisi/Arca/issues">Issues</a>
 </p>
@@ -30,76 +27,67 @@
 
 </div>
 
-> [!IMPORTANT]
-> **💖 Enjoying Arca? A Star means a lot!**
-> Arca is **100% free, open source, ad-free, and WebView-free**. Evolved from WinTray, it is built with **pure Go + MyGo native immediate-mode UI** and pure Go SQLite (`modernc.org/sqlite`).
+---
+
+## <img src="https://api.iconify.design/lucide/sparkles.svg?color=%2364748b" width="18" height="18" align="absmiddle"> Highlights
+
+- **Pure Go + MyGo Native UI**: Zero React, zero Electron, zero WebView2, compiled with `CGO_ENABLED=0` for snappy, low-overhead residency.
+- **Multi-Workspace Workbench + Zero-Plugin Bookmark Import**: Organize apps, URLs, and folders across workspaces with Omnibox quick-add, drag-and-drop, direct Edge / Chrome / Brave / Vivaldi bookmark folder import, 3-tier favicon fetching, and Morandi monogram fallbacks.
+- **Local Apps Catalog + `winget` Silent Upgrades**: Discovers Win32, UWP, and portable apps with a 3-group icon toolbar, resizable columns, `sayit`-style tabbed detail drawer, and silent `winget upgrade` detection & updates.
+- **Safe Recycle-Bin Uninstaller**: Leftovers and portable removals always use Win32 Recycle Bin (`SHFileOperationW`) with system-path guards and confirmation modals.
+- **Window/Tray Host & Global Hotkeys**: Live running badges, hide-to-tray, always-on-top pinning, `Alt+Shift+A` / `Alt+Shift+H` hotkeys, and automatic restore on exit.
+- **NirSoft Geek Store (Metadata Only)**: 21 curated troubleshooting utilities with scenario search, on-demand `nirsoft.net` downloads, SHA-256 verification, and AV warnings.
+- **6 Minimalist Themes + 4-Level Corner Radius**: `Light / Dark / Teal / Claude / Twilight / Sand` palettes with synchronized `None / Small / Medium / Large` radii (default: Medium).
 
 ---
 
-## ✨ Highlights
-
-- **⚡ Pure Go + MyGo Native UI**: Zero React, zero TypeScript, zero Electron, zero WebView2, compiled with `CGO_ENABLED=0`. Uses Windows 11 dirty-rect CPU rendering by default for snappy, low-overhead residency.
-- **🗂️ Multi-Workspace Workbench + Zero-Plugin Bookmark Import**: Organize apps, URLs, and folders across workspaces (collapsible sidebar submenu, auto-promoted to header pills when collapsed). Includes an Omnibox (search or paste URL/path + Enter to add), file/folder drag-and-drop, **direct Edge / Chrome / Brave / Vivaldi bookmark folder import**, 3-tier favicon fetching with pure-Go 32/24-bit BMP-in-ICO decoding, and Morandi monogram fallbacks.
-- **📦 Local Apps Catalog + `winget` Silent Upgrades**: Discovers Win32 registry apps, Microsoft Store (UWP) apps, and custom portable folders with async cached PNG icons. Features a 3-group icon-first toolbar, resizable table columns, a `sayit`-style tabbed detail drawer (`Info / Startup & schedule / Program details`), and silent **`winget upgrade`** detection & one-click updates.
-- **🛡️ Safe Geek Uninstaller**: Never permanently deletes user files — leftovers and portable removals always go through Win32 Recycle Bin (`SHFileOperationW`) with system-path protection guards and explicit confirmation modals.
-- **🪟 Window/Tray Runtime Host & Global Hotkeys**: Live running status indicators, one-click hide-to-tray, always-on-top pinning, process closing, and global hotkeys (`Alt+Shift+A` toggle Arca, `Alt+Shift+H` hide foreground window to tray) with guaranteed auto-restore on exit.
-- **🧰 NirSoft Geek Store (Metadata Only)**: Ships zero third-party binaries. Curates 21 essential troubleshooting tools with Chinese/English scenario search, on-demand official `nirsoft.net` downloads, SHA-256 verification, Zip-Slip protection, and AV false-positive warnings.
-- **🎨 6 Minimalist Themes + 4-Level Corner Radius**: Includes `Light`, `Dark`, `Teal`, `Claude`, `Twilight`, and `Sand` palettes plus synchronized `None / Small / Medium / Large` corner-radius presets (default: **Medium**). Full device model & CPU specs displayed at the top of Settings.
-
----
-
-## 🧩 Core Features
+## <img src="https://api.iconify.design/lucide/layout-grid.svg?color=%2364748b" width="18" height="18" align="absmiddle"> Features
 
 | Module | Description |
 | :--- | :--- |
-| **🚀 Workbench** | Multiple workspaces, grouped cards & flat grid toggle, Omnibox quick-add, drag-and-drop, one-click open group, **zero-plugin browser bookmark import**, bookmark title preservation, manual icon refresh, auto-detect edit modal with collapsible advanced settings. |
-| **📦 Local Apps** | Win32 / UWP / portable discovery, pinyin search, 3-group icon toolbar, all-column resizable widths, **`winget` update check & silent upgrade**, embedded startup scheduling tabs, run as admin, jump to registry, Recycle-Bin safe uninstall & leftover cleanup. |
-| **🧰 Geek Store** | 21 curated NirSoft utilities (metadata only), scenario search, on-demand official download & extraction, SHA-256 & Zip-Slip defense, AV warning modal with managed folder copy. |
-| **🪟 Tray & Startup** | Inherited WinTray sign-in orchestration, delays/intervals, scheduled tasks, WeChat/QQ login waits, Win11 tray boxing bridge, and automatic window/tray restore on exit. |
-| **🎨 Themes & Settings** | 6 color ring swatches (selected expands label), 4-level radius control, zh-CN / en-US toggle, global shortcut reference, logs, reset data, and About/Updates. |
+| <img src="https://api.iconify.design/lucide/rocket.svg?color=%2364748b" width="14" height="14" align="absmiddle"> **Workbench** | Multiple workspaces, grouped/flat toggle, Omnibox quick-add, drag-and-drop, open group, bookmark import, icon refresh, auto-detect edit modal. |
+| <img src="https://api.iconify.design/lucide/package.svg?color=%2364748b" width="14" height="14" align="absmiddle"> **Local Apps** | Win32 / UWP / portable scan, pinyin search, resizable columns, `winget` upgrades, embedded startup tabs, admin launch, registry jump, safe uninstall. |
+| <img src="https://api.iconify.design/lucide/wrench.svg?color=%2364748b" width="14" height="14" align="absmiddle"> **Geek Store** | 21 NirSoft utilities (metadata only), scenario search, official download & extraction, SHA-256 & Zip-Slip defense, AV notice. |
+| <img src="https://api.iconify.design/lucide/app-window.svg?color=%2364748b" width="14" height="14" align="absmiddle"> **Tray Host** | Sign-in orchestration, delays/intervals, scheduled tasks, WeChat/QQ login waits, Win11 tray boxing, auto-restore on exit. |
+| <img src="https://api.iconify.design/lucide/palette.svg?color=%2364748b" width="14" height="14" align="absmiddle"> **Themes** | 6 color ring swatches, 4-level radius control, zh-CN / en-US toggle, device specs, shortcut reference, logs, reset data. |
 
 ---
 
-## 🚀 Quick Start
+## <img src="https://api.iconify.design/lucide/terminal.svg?color=%2364748b" width="18" height="18" align="absmiddle"> Quick Start
 
 ```powershell
-# Run in dev mode (build & launch)
+# Dev run
 task dev
 
-# Build release binary (dist/Arca.exe)
+# Release build (dist/Arca.exe)
 task build
 
-# Launch built binary
+# Run built binary
 task run
 ```
-
-### Global Shortcuts
 
 | Shortcut | Action |
 | :--- | :--- |
 | `Alt + Shift + A` | Toggle Arca main window |
-| `Alt + Shift + H` | Hide active foreground window to system tray |
+| `Alt + Shift + H` | Hide foreground window to tray |
 
 ---
 
-## 🗺️ Platform Support
+## <img src="https://api.iconify.design/lucide/monitor.svg?color=%2364748b" width="18" height="18" align="absmiddle"> Platform Support & Build
 
 - **Windows 10 / 11 (x64 & ARM64)**: Full support (installer + portable).
-- **macOS (Apple Silicon & Intel)**: *Coming Soon* — planned as a native `darwin` adapter layer (`/Applications` scanner + Homebrew upgrades).
-
----
-
-## 🏗️ Build & Test
+- **macOS (Apple Silicon & Intel)**: *Coming Soon* (planned native `darwin` adapter).
 
 ```powershell
 $env:CGO_ENABLED='0'
 go vet ./...
-go test -count=1 ./internal/win32 ./internal/service ./internal/store ./internal/config ./internal/i18n ./internal/nirsoft
+go test -count=1 ./internal/config ./internal/i18n ./internal/win32 ./internal/service ./internal/store ./internal/nirsoft
 ```
 
 ---
 
-## ⚖️ License & Feedback
+## <img src="https://api.iconify.design/lucide/shield-check.svg?color=%2364748b" width="18" height="18" align="absmiddle"> License & Feedback
 
-- **License**: See [LICENSE](LICENSE).
-- **Issues**: Report bugs or feature requests at [GitHub Issues](https://github.com/He-Ruisi/Arca/issues) with your **Arca version, Windows version, steps to reproduce, and screenshots**.
+- **Safety**: Never permanently deletes user files (Recycle Bin only); ships zero third-party executables.
+- **License**: [LICENSE](LICENSE)
+- **Issues**: [GitHub Issues](https://github.com/He-Ruisi/Arca/issues)

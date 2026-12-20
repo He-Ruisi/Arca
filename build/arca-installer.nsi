@@ -20,11 +20,6 @@ InstallDir "$LOCALAPPDATA\Programs\Arca"
 InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Arca" "InstallLocation"
 ShowInstDetails show
 ShowUninstDetails show
-VIProductVersion "${ARCA_VERSION}.0"
-VIAddVersionKey ProductName "Arca"
-VIAddVersionKey FileDescription "Arca Setup"
-VIAddVersionKey FileVersion "${ARCA_VERSION}"
-VIAddVersionKey LegalCopyright "Copyright (c) He-Ruisi"
 
 !define MUI_ICON "..\internal\branding\assets\arca.ico"
 !define MUI_UNICON "..\internal\branding\assets\arca.ico"
@@ -38,6 +33,12 @@ VIAddVersionKey LegalCopyright "Copyright (c) He-Ruisi"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !insertmacro MUI_LANGUAGE "English"
+
+VIProductVersion "${ARCA_VERSION}.0"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "Arca"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "FileDescription" "Arca Setup"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "FileVersion" "${ARCA_VERSION}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "Copyright (c) He-Ruisi"
 
 Section "Install"
   SetOutPath "$INSTDIR"
