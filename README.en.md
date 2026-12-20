@@ -9,7 +9,7 @@
 *Windows 10 / 11 · x64 & ARM64 · Pure Go + MyGo Native UI · Zero WebView · Zero CGO*
 
 <p>
-  <a href="https://github.com/He-Ruisi/Arca/releases/latest"><img src="https://img.shields.io/github/v/release/He-Ruisi/Arca?style=flat-square&color=18181b&label=Release" alt="Latest Release"></a>
+  <a href="https://github.com/He-Ruisi/Arca/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.0-18181b?style=flat-square" alt="Latest Release"></a>
   <a href="https://github.com/He-Ruisi/Arca/releases/latest"><img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0d9488?style=flat-square" alt="Platform"></a>
   <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-Pure%20Go%20%7C%20CGO%3D0-00ADD8?style=flat-square" alt="Pure Go"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/He-Ruisi/Arca?style=flat-square&color=64748b" alt="License"></a>
