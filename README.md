@@ -86,6 +86,13 @@ go test -count=1 ./internal/config ./internal/i18n ./internal/win32 ./internal/s
 
 ---
 
+## <img src="https://api.iconify.design/lucide/heart.svg?color=%2364748b" width="18" height="18" align="absmiddle"> 致谢
+
+- [OUBIGFA/WinTray](https://github.com/OUBIGFA/WinTray) — 本项目基于 WinTray 的托盘托管、启动编排与原生 UI 基础演进而来。
+- [egoist/mygo](https://github.com/egoist/mygo) — 提供轻量、高性能的纯 Go 原生界面框架支持。
+
+---
+
 ## <img src="https://api.iconify.design/lucide/shield-check.svg?color=%2364748b" width="18" height="18" align="absmiddle"> 许可与反馈
 
 - **安全原则**：不永久删除用户文件（统一走回收站）；不内置任何第三方可执行文件。

@@ -86,6 +86,13 @@ go test -count=1 ./internal/config ./internal/i18n ./internal/win32 ./internal/s
 
 ---
 
+## <img src="https://api.iconify.design/lucide/heart.svg?color=%2364748b" width="18" height="18" align="absmiddle"> Acknowledgements
+
+- [OUBIGFA/WinTray](https://github.com/OUBIGFA/WinTray) — Arca evolved from WinTray's tray hosting, startup orchestration, and native UI foundation.
+- [egoist/mygo](https://github.com/egoist/mygo) — Powers Arca's lightweight, high-performance pure Go native UI.
+
+---
+
 ## <img src="https://api.iconify.design/lucide/shield-check.svg?color=%2364748b" width="18" height="18" align="absmiddle"> License & Feedback
 
 - **Safety**: Never permanently deletes user files (Recycle Bin only); ships zero third-party executables.
