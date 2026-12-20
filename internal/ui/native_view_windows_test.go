@@ -431,7 +431,7 @@ func TestNativeFullPagesFitWithoutPageScroll(t *testing.T) {
 		tt.SetSize(mainWindowMinWidth, mainWindowMinHeight)
 		revealNativeControl(t, tt, m.CleanupRestore, 950, 520)
 		captureNativeTest(t, tt, lang+"-startup-scrolled")
-		if err := tt.Click(m.ProgramsTab); err != nil {
+		if err := tt.Click(m.CatalogTab); err != nil {
 			t.Fatal(err)
 		}
 		if w.desktop.selected != 0 {
@@ -454,15 +454,15 @@ func TestNativePagesKeepExistingActions(t *testing.T) {
 	if err := tt.Click(m.SettingsTab); err != nil {
 		t.Fatal(err)
 	}
-	for _, label := range []string{m.RunAtLogon, m.StartHidden, m.ExitOnDone, m.OpenLogs, m.RemoveLogonTask, m.CleanupRestore, m.ProgramsTab} {
+	for _, label := range []string{m.RunAtLogon, m.StartHidden, m.ExitOnDone, m.OpenLogs, m.RemoveLogonTask, m.CleanupRestore, m.CatalogTab} {
 		if !tt.HasText(label) {
 			t.Errorf("missing setting %q", label)
 		}
 	}
-	if err := tt.Click(m.ProgramsTab); err != nil {
+	if err := tt.Click(m.CatalogTab); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.HasText(m.AddProgram) {
-		t.Fatal("back did not restore programs page")
+	if w.desktop.pageTab != pageCatalog {
+		t.Fatal("back did not navigate to catalog page")
 	}
 }

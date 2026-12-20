@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html"
 	"image"
+	"image/color"
 	_ "image/gif"
 	_ "image/jpeg"
 	"image/png"
@@ -18,6 +19,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"arca/internal/model"
@@ -39,11 +41,12 @@ var (
 // WorkbenchService manages workspaces, categorized shortcuts (app/url/folder),
 // auto-parsing of URLs/files/folders, icon/favicon caching, and one-click launching.
 type WorkbenchService struct {
-	store         *store.Store
-	shell         win32.ShellLauncher
-	iconExtractor win32.IconExtractor
-	peInspector   win32.PEInspector
-	iconCacheDir  string
+	store          *store.Store
+	shell          win32.ShellLauncher
+	iconExtractor  win32.IconExtractor
+	peInspector    win32.PEInspector
+	iconCacheDir   string
+	attemptedIcons sync.Map
 }
 
 // NewWorkbenchService constructs a WorkbenchService.
@@ -405,59 +408,130 @@ func (s *WorkbenchService) fetchLocalIconAsync(item model.WorkbenchItem, onIconR
 }
 
 func (s *WorkbenchService) enrichURLAsync(item model.WorkbenchItem, initialName string, onEnriched func()) {
-	go func() {
-		client := &http.Client{Timeout: 5 * time.Second}
-		title, desc, iconURL := fetchHTMLMetadata(client, item.Target)
-
-		changed := false
-		if title != "" && (item.Name == initialName || item.Name == hostDisplayName(item.Target)) {
-			item.Name = shortenTitle(title)
-			changed = true
-		}
-		if desc != "" && (item.Description == "" || item.Description == item.Target) {
-			item.Description = desc
-			changed = true
-		}
-		if s.iconCacheDir != "" && item.IconCacheFile == "" {
-			cacheFile := win32.IconCacheFilename("wb:" + item.ID + ":" + item.Target)
-			dest := filepath.Join(s.iconCacheDir, cacheFile)
-			if fetchURLFaviconPNG(client, item.Target, iconURL, dest) {
-				item.IconCacheFile = cacheFile
-				changed = true
-			}
-		}
-
-		if changed {
-			_ = s.store.UpsertWorkbenchItem(context.Background(), item)
-			if onEnriched != nil {
-				onEnriched()
-			}
-		}
-	}()
+	go s.enrichURLSync(item, initialName, false, onEnriched)
 }
 
-func fetchHTMLMetadata(client *http.Client, targetURL string) (title, desc, iconURL string) {
+func (s *WorkbenchService) enrichURLSync(item model.WorkbenchItem, initialName string, preserveName bool, onEnriched func()) {
+	client := &http.Client{Timeout: 6 * time.Second}
+	title, desc, iconURLs := fetchHTMLMetadata(client, item.Target)
+
+	changed := false
+	if !preserveName && title != "" && (item.Name == initialName || item.Name == hostDisplayName(item.Target)) {
+		item.Name = shortenTitle(title)
+		changed = true
+	}
+	if desc != "" && (item.Description == "" || item.Description == item.Target) {
+		item.Description = desc
+		changed = true
+	}
+	if s.iconCacheDir != "" && item.IconCacheFile == "" {
+		cacheFile := win32.IconCacheFilename("wb:" + item.ID + ":" + item.Target)
+		dest := filepath.Join(s.iconCacheDir, cacheFile)
+		if fetchURLFaviconPNG(client, item.Target, iconURLs, dest) {
+			item.IconCacheFile = cacheFile
+			changed = true
+		}
+	}
+
+	if changed {
+		_ = s.store.UpsertWorkbenchItem(context.Background(), item)
+		if onEnriched != nil {
+			onEnriched()
+		}
+	}
+}
+
+// RefreshItemIcon re-fetches the icon for a single shortcut while preserving its display name.
+func (s *WorkbenchService) RefreshItemIcon(ctx context.Context, item model.WorkbenchItem, onDone func()) {
+	if s == nil || s.store == nil {
+		return
+	}
+	if item.ItemType == model.ItemTypeURL {
+		s.attemptedIcons.Delete(item.ID)
+		item.IconCacheFile = ""
+		go s.enrichURLSync(item, item.Name, true, onDone)
+		return
+	}
+	item.IconCacheFile = ""
+	s.fetchLocalIconAsync(item, onDone)
+}
+
+// RefreshWorkspaceIcons clears session retry marks for URL items in workspaceID
+// and retries icon fetching for items missing a cached icon.
+func (s *WorkbenchService) RefreshWorkspaceIcons(ctx context.Context, workspaceID string, onDone func()) {
+	if s == nil || s.store == nil || workspaceID == "" {
+		return
+	}
+	if items, err := s.store.ListWorkbenchItems(ctx, workspaceID); err == nil {
+		for _, it := range items {
+			if it.ItemType == model.ItemTypeURL {
+				s.attemptedIcons.Delete(it.ID)
+			}
+		}
+	}
+	s.BackfillMissingIcons(ctx, workspaceID, onDone)
+}
+
+// BackfillMissingIcons retries favicon fetching once per session for URL items
+// in workspaceID whose icon cache file is still empty.
+func (s *WorkbenchService) BackfillMissingIcons(ctx context.Context, workspaceID string, onEnriched func()) {
+	if s == nil || s.store == nil || s.iconCacheDir == "" || workspaceID == "" {
+		return
+	}
+	items, err := s.store.ListWorkbenchItems(ctx, workspaceID)
+	if err != nil || len(items) == 0 {
+		return
+	}
+	var pending []model.WorkbenchItem
+	for _, it := range items {
+		if it.ItemType != model.ItemTypeURL || it.IconCacheFile != "" || strings.TrimSpace(it.Target) == "" {
+			continue
+		}
+		if _, seen := s.attemptedIcons.LoadOrStore(it.ID, true); seen {
+			continue
+		}
+		pending = append(pending, it)
+	}
+	if len(pending) == 0 {
+		return
+	}
+	go func(batch []model.WorkbenchItem) {
+		sem := make(chan struct{}, 4)
+		for _, it := range batch {
+			sem <- struct{}{}
+			itemCopy := it
+			go func() {
+				defer func() { <-sem }()
+				s.enrichURLSync(itemCopy, itemCopy.Name, true, onEnriched)
+			}()
+		}
+	}(pending)
+}
+
+const workbenchBrowserUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+func fetchHTMLMetadata(client *http.Client, targetURL string) (title, desc string, iconURLs []string) {
 	req, err := http.NewRequest(http.MethodGet, targetURL, nil)
 	if err != nil {
-		return "", "", ""
+		return "", "", nil
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Arca/1.0")
-	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	req.Header.Set("User-Agent", workbenchBrowserUA)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", "", ""
+		return "", "", nil
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return "", "", ""
+		return "", "", nil
 	}
 	ct := strings.ToLower(resp.Header.Get("Content-Type"))
 	if ct != "" && !strings.Contains(ct, "html") && !strings.Contains(ct, "xml") {
-		return "", "", ""
+		return "", "", nil
 	}
-	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
+	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 	if err != nil || len(bodyBytes) == 0 {
-		return "", "", ""
+		return "", "", nil
 	}
 	body := string(bodyBytes)
 
@@ -478,20 +552,41 @@ func fetchHTMLMetadata(client *http.Client, targetURL string) (title, desc, icon
 		}
 	}
 	baseURL := resp.Request.URL
+	var preferred, fallback []string
+	seen := make(map[string]bool)
 	for _, tag := range reLinkTag.FindAllString(body, -1) {
 		relMatch := reAttrRel.FindStringSubmatch(tag)
 		hrefMatch := reAttrHref.FindStringSubmatch(tag)
 		if len(relMatch) == 2 && len(hrefMatch) == 2 {
 			rel := strings.ToLower(relMatch[1])
-			if strings.Contains(rel, "icon") {
-				if resolved, err := baseURL.Parse(strings.TrimSpace(hrefMatch[1])); err == nil {
-					iconURL = resolved.String()
-					break
-				}
+			if !strings.Contains(rel, "icon") {
+				continue
+			}
+			href := strings.TrimSpace(hrefMatch[1])
+			if href == "" || strings.HasPrefix(strings.ToLower(href), "data:") {
+				continue
+			}
+			resolved, err := baseURL.Parse(href)
+			if err != nil {
+				continue
+			}
+			uStr := resolved.String()
+			if seen[uStr] {
+				continue
+			}
+			seen[uStr] = true
+			lowerPath := strings.ToLower(resolved.Path)
+			if strings.HasSuffix(lowerPath, ".svg") {
+				fallback = append(fallback, uStr)
+			} else if strings.Contains(rel, "apple-touch-icon") || strings.HasSuffix(lowerPath, ".png") || strings.HasSuffix(lowerPath, ".jpg") || strings.HasSuffix(lowerPath, ".jpeg") {
+				preferred = append([]string{uStr}, preferred...)
+			} else {
+				preferred = append(preferred, uStr)
 			}
 		}
 	}
-	return title, desc, iconURL
+	iconURLs = append(preferred, fallback...)
+	return title, desc, iconURLs
 }
 
 func cleanHTMLText(s string) string {
@@ -565,25 +660,42 @@ func normalizeURLTarget(raw string) string {
 	return "https://" + trimmed
 }
 
-func fetchURLFaviconPNG(client *http.Client, rawURL, discoveredIconURL, destPNGPath string) bool {
+func fetchURLFaviconPNG(client *http.Client, rawURL string, discoveredIconURLs []string, destPNGPath string) bool {
 	u, err := url.Parse(normalizeURLTarget(rawURL))
 	if err != nil || u.Host == "" {
 		return false
 	}
+	host := u.Hostname()
+	seen := make(map[string]bool)
 	var candidates []string
-	if discoveredIconURL != "" {
-		candidates = append(candidates, discoveredIconURL)
+	addCand := func(raw string) {
+		s := strings.TrimSpace(raw)
+		if s == "" || seen[s] {
+			return
+		}
+		seen[s] = true
+		candidates = append(candidates, s)
 	}
-	candidates = append(candidates,
-		fmt.Sprintf("%s://%s/favicon.png", u.Scheme, u.Host),
-		fmt.Sprintf("%s://%s/favicon.ico", u.Scheme, u.Host),
-	)
+	for _, fav := range discoveredIconURLs {
+		addCand(fav)
+	}
+	addCand(fmt.Sprintf("%s://%s/apple-touch-icon.png", u.Scheme, u.Host))
+	addCand(fmt.Sprintf("%s://%s/favicon.png", u.Scheme, u.Host))
+	addCand(fmt.Sprintf("%s://%s/favicon.ico", u.Scheme, u.Host))
+	// Reliable PNG/ICO favicon aggregators as fallback for SVG-only or bot-protected sites.
+	if host != "" && !strings.EqualFold(host, "localhost") && !strings.Contains(host, "127.0.0.1") {
+		addCand("https://www.google.com/s2/favicons?domain=" + url.QueryEscape(host) + "&sz=64")
+		addCand("https://favicon.im/" + url.PathEscape(host) + "?larger=true")
+		addCand("https://icons.duckduckgo.com/ip3/" + url.PathEscape(host) + ".ico")
+	}
+
 	for _, favURL := range candidates {
 		req, err := http.NewRequest(http.MethodGet, favURL, nil)
 		if err != nil {
 			continue
 		}
-		req.Header.Set("User-Agent", "Arca/1.0")
+		req.Header.Set("User-Agent", workbenchBrowserUA)
+		req.Header.Set("Accept", "image/png,image/*;q=0.8,*/*;q=0.5")
 		resp, err := client.Do(req)
 		if err != nil {
 			continue
@@ -616,19 +728,109 @@ func extractPNGFromFaviconBytes(data []byte) ([]byte, bool) {
 		return nil, false
 	}
 	count := int(binary.LittleEndian.Uint16(data[4:6]))
+	var bestBMP []byte
+	var bestArea int
 	for i := 0; i < count; i++ {
 		off := 6 + i*16
 		if off+16 > len(data) {
 			break
 		}
+		w := int(data[off])
+		if w == 0 {
+			w = 256
+		}
+		h := int(data[off+1])
+		if h == 0 {
+			h = 256
+		}
 		size := int(binary.LittleEndian.Uint32(data[off+8 : off+12]))
 		imgOff := int(binary.LittleEndian.Uint32(data[off+12 : off+16]))
-		if imgOff > 0 && size > 8 && imgOff+size <= len(data) {
-			slice := data[imgOff : imgOff+size]
-			if bytes.HasPrefix(slice, []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}) {
-				return slice, true
+		if imgOff <= 0 || size < 16 || imgOff+size > len(data) {
+			continue
+		}
+		slice := data[imgOff : imgOff+size]
+		if bytes.HasPrefix(slice, []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}) {
+			return slice, true
+		}
+		if area := w * h; area > bestArea {
+			bestArea = area
+			bestBMP = slice
+		}
+	}
+	if len(bestBMP) > 0 {
+		return decodeICOUncompressedDIB(bestBMP)
+	}
+	return nil, false
+}
+
+// decodeICOUncompressedDIB decodes 32-bit BGRA and 24-bit BGR BMP-in-ICO entries into PNG.
+func decodeICOUncompressedDIB(dib []byte) ([]byte, bool) {
+	if len(dib) < 40 {
+		return nil, false
+	}
+	headerSize := int(binary.LittleEndian.Uint32(dib[0:4]))
+	if headerSize < 40 || headerSize > len(dib) {
+		return nil, false
+	}
+	width := int(int32(binary.LittleEndian.Uint32(dib[4:8])))
+	rawHeight := int(int32(binary.LittleEndian.Uint32(dib[8:12])))
+	bpp := int(binary.LittleEndian.Uint16(dib[14:16]))
+	compression := binary.LittleEndian.Uint32(dib[16:20])
+	if compression != 0 || width <= 0 || width > 512 || rawHeight == 0 {
+		return nil, false
+	}
+	topDown := rawHeight < 0
+	if topDown {
+		rawHeight = -rawHeight
+	}
+	height := rawHeight / 2
+	if height <= 0 || height > 512 {
+		return nil, false
+	}
+	if bpp != 32 && bpp != 24 {
+		return nil, false
+	}
+	rowStride := ((width*bpp + 31) / 32) * 4
+	pixelData := dib[headerSize:]
+	if len(pixelData) < rowStride*height {
+		return nil, false
+	}
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
+	anyAlpha := false
+	for y := 0; y < height; y++ {
+		srcY := y
+		if !topDown {
+			srcY = height - 1 - y
+		}
+		row := pixelData[srcY*rowStride:]
+		for x := 0; x < width; x++ {
+			if bpp == 32 {
+				off := x * 4
+				b, g, r, a := row[off], row[off+1], row[off+2], row[off+3]
+				if a != 0 {
+					anyAlpha = true
+				}
+				img.SetNRGBA(x, y, color.NRGBA{R: r, G: g, B: b, A: a})
+			} else {
+				off := x * 3
+				b, g, r := row[off], row[off+1], row[off+2]
+				img.SetNRGBA(x, y, color.NRGBA{R: r, G: g, B: b, A: 255})
 			}
 		}
 	}
-	return nil, false
+	if bpp == 32 && !anyAlpha {
+		// Some legacy 32-bit ICOs leave alpha channel zeroed; fall back to opaque.
+		for y := 0; y < height; y++ {
+			for x := 0; x < width; x++ {
+				px := img.NRGBAAt(x, y)
+				px.A = 255
+				img.SetNRGBA(x, y, px)
+			}
+		}
+	}
+	var out bytes.Buffer
+	if err := png.Encode(&out, img); err != nil {
+		return nil, false
+	}
+	return out.Bytes(), true
 }

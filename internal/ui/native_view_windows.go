@@ -19,7 +19,6 @@ import (
 	"arca/internal/stringutil"
 	"arca/internal/ui/kit"
 	"arca/internal/ui/kit/icons"
-	"arca/internal/version"
 	"arca/internal/win32"
 )
 
@@ -63,17 +62,10 @@ func nativeAction(c *native.Context, label string, icon *native.SVG) native.Elem
 	return kit.Button(c, strings.TrimPrefix(label, "← "), icon, false).Label(label)
 }
 
-// The sidebar stays fixed while the active page scrolls inside the right pane.
-// Page header and application footer stay anchored around the content area.
+// The sidebar stays fixed on the base canvas while the active page floats
+// inside a rounded outer frame with its radius controlled by Settings.RadiusLevel.
 func (w *MainWindow) nativeView(c *native.Context) {
-	dark := c.Theme().Dark
-	switch w.settings.Theme {
-	case "dark":
-		dark = true
-	case "light":
-		dark = false
-	}
-	c.SetTheme(kit.Theme(c.Preferences(), dark))
+	c.SetTheme(kit.ThemeFor(c.Preferences(), w.settings.Theme, c.Theme().Dark, w.settings.RadiusLevel))
 	w.desktop.frameNumberCommits = nil
 	w.desktop.frameBlurCommits = nil
 	w.desktop.exitPressed = false
@@ -97,14 +89,17 @@ func (w *MainWindow) nativeView(c *native.Context) {
 		}
 	}
 	m := i18n.For(w.settings.Language)
+	p, t := kit.Colors(c), c.Theme()
+	frameR := kit.FrameRadius(w.settings.RadiusLevel)
 	var dropped, replacement []string
-	native.Row(c).Fill().Children(func() {
+	native.Row(c).Fill().Background(p.Sidebar).Children(func() {
 		w.nativeSidebar(c, m)
-		native.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
-			w.nativeHeader(c, m)
-			dropped, replacement = w.nativePageContent(c, m)
-			native.Box(c).FillWidth().Height(1).Background(kit.Colors(c).Hairline)
-			w.nativeFooter(c, m)
+		native.Column(c).Grow(1).MinWidth(0).FillHeight().Padding(10, 10, 10, 0).Children(func() {
+			native.Column(c).Grow(1).MinHeight(0).FillWidth().
+				Background(t.Background).Radius(frameR).Border(1, t.Border).Clip().Children(func() {
+				w.nativeHeader(c, m)
+				dropped, replacement = w.nativePageContent(c, m)
+			})
 		})
 	})
 	w.nativeCatalogEditModal(c, m)
@@ -113,6 +108,7 @@ func (w *MainWindow) nativeView(c *native.Context) {
 	w.nativeCatalogRemoveModal(c, m)
 	w.nativeWorkbenchWorkspaceModal(c, m)
 	w.nativeWorkbenchItemModal(c, m)
+	w.nativeWorkbenchBookmarkModal(c, m)
 	w.nativeNirSoftAVModal(c, m)
 	w.desktop.numberCommits = w.desktop.frameNumberCommits
 	// Read the footer's exit gesture before blur saves. Pointer-down moves
@@ -146,7 +142,15 @@ func (w *MainWindow) nativeHeaderTitleAndBadge(m i18n.Messages) (string, string)
 		}
 		return title, fmt.Sprintf(m.HeaderItemCount, len(w.desktop.workbench.items))
 	case pageCatalog:
-		return m.CatalogTab, fmt.Sprintf(m.HeaderItemCount, len(w.desktop.catalog.apps))
+		var totalKB int64
+		for _, a := range w.desktop.catalog.apps {
+			totalKB += a.EstimatedSizeKB
+		}
+		badge := fmt.Sprintf(m.HeaderItemCount, len(w.desktop.catalog.apps))
+		if totalKB > 0 {
+			badge += " · " + formatSizeKB(totalKB)
+		}
+		return m.CatalogTab, badge
 	case pagePrograms:
 		return m.ManagedListTitle, fmt.Sprintf(m.ManagedProgramCount, len(w.settings.ManagedApps))
 	case pageNirSoft:
@@ -160,14 +164,73 @@ func (w *MainWindow) nativeHeaderTitleAndBadge(m i18n.Messages) (string, string)
 
 func (w *MainWindow) nativeHeader(c *native.Context, m i18n.Messages) {
 	title, badge := w.nativeHeaderTitleAndBadge(m)
-	native.Row(c).Padding(12, 20).Gap(12).AlignItems(native.Center).Children(func() {
-		kit.Title(c, title)
+	p, t := kit.Colors(c), c.Theme()
+	native.Row(c).Padding(12, 20).Gap(10).AlignItems(native.Center).Children(func() {
+		if w.desktop.pageTab == pageWorkbench && w.desktop.sidebarCollapsed && len(w.desktop.workbench.workspaces) > 0 {
+			wb := &w.desktop.workbench
+			native.Row(c).Gap(6).AlignItems(native.Center).Wrap().Children(func() {
+				for _, ws := range wb.workspaces {
+					workspace := ws
+					active := workspace.ID == wb.activeWorkspaceID
+					pill := native.ButtonBase(c).MinHeight(30).Padding(0, 12).Radius(kit.PillRadius).
+						Justify(native.Center).AlignItems(native.Center).Label(workspace.Name)
+					if active {
+						pill.Background(p.Selected).TextColor(t.Text)
+					} else if pill.Hovered() {
+						pill.Background(t.SurfaceHover).TextColor(t.Text)
+					} else {
+						pill.TextColor(t.TextMuted)
+					}
+					if pill.Children(func() {
+						lbl := native.Text(c, workspace.Name).FontSize(13.5).SingleLine()
+						if active {
+							lbl.FontWeight(600)
+						}
+					}).Clicked() {
+						w.commitNativeEdits()
+						wb.activeWorkspaceID = workspace.ID
+						wb.notice = ""
+						w.loadWorkbenchAsync()
+					}
+				}
+				addWs := native.ButtonBase(c).Size(26, 26).Radius(kit.PillRadius).
+					Justify(native.Center).AlignItems(native.Center).TextColor(t.TextMuted).
+					Label(m.WorkbenchNewWorkspace).Tooltip(m.WorkbenchNewWorkspace)
+				if addWs.Hovered() {
+					addWs.Background(t.SurfaceHover).TextColor(t.Text)
+				}
+				if addWs.Children(func() {
+					native.Icon(c, icons.Add).Size(14, 14)
+				}).Clicked() {
+					wb.wsModal = workbenchWorkspaceModalState{open: true}
+				}
+			})
+		} else {
+			kit.Title(c, title)
+		}
 		if badge != "" {
 			kit.Badge(c, badge, kit.ToneNeutral)
 		}
 		native.Spacer(c)
 		native.Toolbar(c, func() {
 			t := c.Theme()
+			if w.callbacks.OnRunSilently != nil {
+				silentBtn := native.ButtonBase(c).Size(kit.ControlHeight, kit.ControlHeight).Radius(kit.ItemRadius).
+					Justify(native.Center).AlignItems(native.Center).TextColor(t.Text).
+					Label(m.RunSilently).Tooltip(m.RunSilentlyHint)
+				if silentBtn.Pressed() {
+					silentBtn.Background(t.SurfacePressed)
+				} else if silentBtn.Hovered() {
+					silentBtn.Background(t.SurfaceHover)
+				}
+				if silentBtn.Children(func() {
+					native.Icon(c, icons.Minimize).Size(19, 19)
+				}).Clicked() {
+					w.commitNativeEdits()
+					w.callbacks.OnRunSilently()
+				}
+			}
+
 			themeIcon := icons.Moon
 			if t.Dark {
 				themeIcon = icons.Sun
@@ -218,7 +281,7 @@ func (w *MainWindow) nativeSidebar(c *native.Context, m i18n.Messages) {
 	w.ensureWorkbenchInitialized()
 
 	native.Column(c).Width(width).FillHeight().Shrink(0).
-		Background(p.Sidebar).BorderWidth(0, 1, 0, 0).BorderColor(p.Hairline).Children(func() {
+		Background(p.Sidebar).Children(func() {
 		// Top row: collapse/expand toggle
 		topAlign := native.Start
 		if collapsed {
@@ -404,7 +467,6 @@ func (w *MainWindow) nativeSidebar(c *native.Context, m i18n.Messages) {
 				}
 
 				renderNavItem(pageCatalog, m.CatalogTab, icons.WindowFrame, nil)
-				renderNavItem(pagePrograms, m.ProgramsTab, icons.List, nil)
 				renderNavItem(pageNirSoft, m.NirSoftTab, icons.Stopwatch, nil)
 			})
 		})
@@ -646,27 +708,6 @@ func (w *MainWindow) nativeNumber(c *native.Context, value *int, low, high int, 
 		}
 	})
 	return box
-}
-
-func (w *MainWindow) nativeFooter(c *native.Context, m i18n.Messages) {
-	t := c.Theme()
-	native.Row(c).Gap(12).Padding(8, 20).AlignItems(native.Center).Children(func() {
-		kit.Caption(c, fmt.Sprintf(m.VersionLabel, version.Number))
-		if kit.GhostButton(c, m.GitHubLink, nil, false).Label(m.GitHubLink).TextColor(t.TextMuted).Clicked() && w.callbacks.OnOpenRepository != nil {
-			w.callbacks.OnOpenRepository()
-		}
-		native.Spacer(c)
-		if nativeAction(c, m.RunSilently, icons.Minimize).Clicked() && w.callbacks.OnRunSilently != nil {
-			w.commitNativeEdits()
-			w.callbacks.OnRunSilently()
-		}
-		exit := nativeQuietAction(c, m.ExitApp, nil)
-		w.desktop.exitPressed = exit.Pressed()
-		if exit.Clicked() && w.callbacks.OnExit != nil {
-			// The application must arm its exit deadline before saving an edit.
-			w.callbacks.OnExit()
-		}
-	})
 }
 
 func (w *MainWindow) commitNativeEdits() {

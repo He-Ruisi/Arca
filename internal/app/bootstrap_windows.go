@@ -134,6 +134,7 @@ func Run(args []string) int {
 		catalogSvc = service.NewCatalogService(catalogStore, win32.NewRegistryScanner())
 		catalogSvc.SetUWPScanner(scanner.NewUWPScanner())
 		catalogSvc.SetEnrichers(iconDir, iconExtractor, peInspector)
+		catalogSvc.SetWinget(win32.NewWingetClient())
 		workbenchSvc = service.NewWorkbenchService(catalogStore, shellLauncher, iconExtractor, iconDir)
 		workbenchSvc.SetPEInspector(peInspector)
 		runtimeSvc = service.NewRuntimeService(win32.NewWindowController(), uninstallRunner, catalogStore)

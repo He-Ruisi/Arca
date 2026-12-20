@@ -106,10 +106,10 @@ func TestNativeToolbarSettingsAndLanguageActions(t *testing.T) {
 	if w.desktop.pageTab != pageSettings {
 		t.Fatalf("settings button opened pageTab %d, want %d", w.desktop.pageTab, pageSettings)
 	}
-	if err := tt.Click(m.ProgramsTab); err != nil {
+	if err := tt.Click(m.CatalogTab); err != nil {
 		t.Fatal(err)
 	}
-	if _, hasTitle := tt.Find(m.WindowTitle); hasTitle || !tt.HasText(m.ProgramsTab) || w.desktop.pageTab != pagePrograms {
-		t.Fatal("returning from settings retained the removed toolbar title or lost the programs page")
+	if _, hasTitle := tt.Find(m.WindowTitle); hasTitle || !tt.HasText(m.CatalogTab) || w.desktop.pageTab != pageCatalog {
+		t.Fatal("returning from settings retained the removed toolbar title or lost the catalog page")
 	}
 }

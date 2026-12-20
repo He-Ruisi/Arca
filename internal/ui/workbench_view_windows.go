@@ -4,14 +4,19 @@ package ui
 
 import (
 	"context"
+	"fmt"
+	"hash/fnv"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	native "github.com/egoist/mygo/ui"
 	"arca/internal/i18n"
 	"arca/internal/model"
+	"arca/internal/service"
 	"arca/internal/ui/kit"
 	"arca/internal/ui/kit/icons"
 )
@@ -33,13 +38,24 @@ type workbenchItemModalState struct {
 	category    string
 	target      string
 	args        string
-	workingDir  string
-	runAsAdmin  bool
+	workingDir   string
+	runAsAdmin   bool
+	showAdvanced bool
+}
+
+type workbenchBookmarkModalState struct {
+	open      bool
+	loading   bool
+	importing bool
+	query     string
+	folders   []service.BookmarkFolder
+	errMsg    string
 }
 
 type workbenchState struct {
 	initialized       bool
 	loading           bool
+	flatMode          bool
 	query             string
 	workspaces        []model.Workspace
 	activeWorkspaceID string
@@ -48,6 +64,7 @@ type workbenchState struct {
 	notice            string
 	wsModal           workbenchWorkspaceModalState
 	itemModal         workbenchItemModalState
+	bmModal           workbenchBookmarkModalState
 	iconBitmaps       map[string]*native.Bitmap
 	iconPending       map[string]bool
 	iconFailed        map[string]bool
@@ -114,6 +131,14 @@ func (w *MainWindow) loadWorkbenchAsync() {
 				state.activeWorkspaceID = activeID
 			}
 			state.items = items
+			for _, it := range items {
+				if it.ItemType == model.ItemTypeURL && it.IconCacheFile == "" {
+					svc.BackfillMissingIcons(context.Background(), activeID, func() {
+						w.Synchronize(func() { w.loadWorkbenchAsync() })
+					})
+					break
+				}
+			}
 		})
 	}()
 }
@@ -165,38 +190,9 @@ func (w *MainWindow) nativeWorkbench(c *native.Context, m i18n.Messages) {
 		area.Background(p.Selected)
 	}
 	area.Children(func() {
-		// When main sidebar is collapsed, show compact horizontal workspace pills.
-		if w.desktop.sidebarCollapsed && len(wb.workspaces) > 1 {
-			native.Row(c).FillWidth().Wrap().Gap(6).AlignItems(native.Center).Children(func() {
-				for _, ws := range wb.workspaces {
-					workspace := ws
-					active := workspace.ID == wb.activeWorkspaceID
-					pill := native.ButtonBase(c).MinHeight(28).Padding(0, 10).Radius(kit.PillRadius).
-						Justify(native.Center).AlignItems(native.Center).Label(workspace.Name)
-					if active {
-						pill.Background(p.Selected).TextColor(t.Text)
-					} else if pill.Hovered() {
-						pill.Background(t.SurfaceHover).TextColor(t.Text)
-					} else {
-						pill.TextColor(t.TextMuted)
-					}
-					if pill.Children(func() {
-						lbl := native.Text(c, workspace.Name).FontSize(kit.CaptionSize(c)).SingleLine()
-						if active {
-							lbl.FontWeight(600)
-						}
-					}).Clicked() {
-						wb.activeWorkspaceID = workspace.ID
-						wb.notice = ""
-						w.loadWorkbenchAsync()
-					}
-				}
-			})
-		}
-
-		native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
+		native.Row(c).FillWidth().Gap(8).AlignItems(native.Center).Children(func() {
 			native.Box(c).Grow(1).MinWidth(180).Children(func() {
-				omnibox := kit.TextInput(c, &wb.query).FillWidth().
+				omnibox := kit.TextInput(c, &wb.query).FillWidth().Radius(kit.PillRadius).
 					Placeholder(m.WorkbenchQuickAddPlaceholder).Label(m.WorkbenchQuickAddPlaceholder)
 				if omnibox.Changed() {
 					w.loadWorkbenchAsync()
@@ -205,6 +201,49 @@ func (w *MainWindow) nativeWorkbench(c *native.Context, m i18n.Messages) {
 					w.submitWorkbenchOmnibox()
 				}
 			})
+			layoutIcon := icons.Grid
+			if wb.flatMode {
+				layoutIcon = icons.List
+			}
+			layoutBtn := native.ButtonBase(c).Size(kit.ControlHeight, kit.ControlHeight).Radius(kit.ItemRadius).
+				Justify(native.Center).AlignItems(native.Center).TextColor(t.TextMuted).
+				Label(m.WorkbenchToggleLayout).Tooltip(m.WorkbenchToggleLayout)
+			if layoutBtn.Hovered() {
+				layoutBtn.Background(t.SurfaceHover).TextColor(t.Text)
+			} else if layoutBtn.Pressed() {
+				layoutBtn.Background(t.SurfacePressed).TextColor(t.Text)
+			}
+			if layoutBtn.Children(func() {
+				native.Icon(c, layoutIcon).Size(16, 16)
+			}).Clicked() {
+				wb.flatMode = !wb.flatMode
+			}
+			bmBtn := native.ButtonBase(c).Size(kit.ControlHeight, kit.ControlHeight).Radius(kit.ItemRadius).
+				Justify(native.Center).AlignItems(native.Center).TextColor(t.TextMuted).
+				Label(m.WorkbenchImportBookmarks).Tooltip(m.WorkbenchImportBookmarksTitle)
+			if bmBtn.Hovered() {
+				bmBtn.Background(t.SurfaceHover).TextColor(t.Text)
+			} else if bmBtn.Pressed() {
+				bmBtn.Background(t.SurfacePressed).TextColor(t.Text)
+			}
+			if bmBtn.Children(func() {
+				native.Icon(c, icons.FolderOpen).Size(16, 16)
+			}).Clicked() {
+				w.openWorkbenchBookmarkModal()
+			}
+			refBtn := native.ButtonBase(c).Size(kit.ControlHeight, kit.ControlHeight).Radius(kit.ItemRadius).
+				Justify(native.Center).AlignItems(native.Center).TextColor(t.TextMuted).
+				Label(m.WorkbenchRefreshIcons).Tooltip(m.WorkbenchRefreshIcons)
+			if refBtn.Hovered() {
+				refBtn.Background(t.SurfaceHover).TextColor(t.Text)
+			} else if refBtn.Pressed() {
+				refBtn.Background(t.SurfacePressed).TextColor(t.Text)
+			}
+			if refBtn.Children(func() {
+				native.Icon(c, icons.Refresh).Size(16, 16)
+			}).Clicked() {
+				w.refreshWorkbenchWorkspaceIcons()
+			}
 			addLabel := m.WorkbenchAddItem
 			if strings.TrimSpace(wb.query) != "" && len(wb.items) == 0 {
 				addLabel = m.WorkbenchQuickAddAction
@@ -250,13 +289,48 @@ func (w *MainWindow) nativeWorkbench(c *native.Context, m i18n.Messages) {
 			return
 		}
 
-		groups := groupWorkbenchItems(wb.items, m.WorkbenchDefaultCategory)
 		native.Scroll(c).FillWidth().Grow(1).MinHeight(0).Padding(0, programScrollbarGutter, 0, 0).Children(func() {
-			native.Column(c).FillWidth().Gap(kit.GroupGap).Children(func() {
+			if wb.flatMode {
+				native.Column(c).FillWidth().Background(p.Panel).Border(1, p.Hairline).
+					Radius(kit.PanelRadius).Padding(10, 12).Children(func() {
+					native.Row(c).FillWidth().Wrap().Gap(6).Children(func() {
+						for _, it := range wb.items {
+							item := it
+							w.nativeWorkbenchTile(c, m, item)
+						}
+					})
+				})
+				return
+			}
+
+			groups := groupWorkbenchItems(wb.items, m.WorkbenchDefaultCategory)
+			native.Column(c).FillWidth().Gap(10).Children(func() {
 				for _, g := range groups {
 					group := g
-					kit.Section(c, workbenchCategoryIcon(group.items), group.category, "", func() {
-						native.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
+					native.Column(c).FillWidth().Background(p.Panel).Border(1, p.Hairline).
+						Radius(kit.PanelRadius).Padding(10, 12).Gap(8).Children(func() {
+						native.Row(c).FillWidth().Gap(6).AlignItems(native.Center).Children(func() {
+							if catIcon := workbenchCategoryIcon(group.items); catIcon != nil {
+								native.Icon(c, catIcon).Size(14, 14).TextColor(t.TextMuted)
+							}
+							native.Text(c, group.category).FontSize(12.5).FontWeight(600)
+							kit.Caption(c, strconv.Itoa(len(group.items)))
+							native.Spacer(c)
+							if len(group.items) > 0 {
+								playBtn := native.ButtonBase(c).Size(24, 24).Radius(kit.ItemRadius).
+									Justify(native.Center).AlignItems(native.Center).TextColor(t.TextMuted).
+									Label(m.WorkbenchOpenGroup).Tooltip(m.WorkbenchOpenGroup)
+								if playBtn.Hovered() {
+									playBtn.Background(t.SurfaceHover).TextColor(t.Text)
+								}
+								if playBtn.Children(func() {
+									native.Icon(c, icons.Play).Size(12, 12)
+								}).Clicked() {
+									w.openWorkbenchGroup(group.items)
+								}
+							}
+						})
+						native.Row(c).FillWidth().Wrap().Gap(6).Children(func() {
 							for _, it := range group.items {
 								item := it
 								w.nativeWorkbenchTile(c, m, item)
@@ -299,11 +373,23 @@ func (w *MainWindow) nativeWorkbenchTile(c *native.Context, m i18n.Messages, ite
 		}
 		if launchBtn.Children(func() {
 			native.Column(c).FillWidth().Gap(6).AlignItems(native.Center).Children(func() {
-				native.Box(c).Size(48, 48).Justify(native.Center).AlignItems(native.Center).Children(func() {
-					if bmp := w.workbenchIcon(item.IconCacheFile); bmp != nil {
-						native.Image(c, bmp).Size(44, 44)
+				bmp := w.workbenchIcon(item.IconCacheFile)
+				useMorandi := bmp == nil && item.ItemType == model.ItemTypeURL
+				iconBox := native.Box(c).Size(48, 48).Radius(12).
+					Justify(native.Center).AlignItems(native.Center)
+				if useMorandi {
+					iconBox.Background(workbenchMorandiColor(item.Target))
+				} else {
+					iconBox.Background(t.Surface).Border(1, p.Hairline)
+				}
+				iconBox.Children(func() {
+					if bmp != nil {
+						native.Image(c, bmp).Size(30, 30)
+					} else if item.ItemType == model.ItemTypeURL {
+						monogram := workbenchURLMonogram(item.Name, item.Target)
+						native.Text(c, monogram).FontSize(19).FontWeight(600).TextColor(native.Hex("#ffffff")).SingleLine()
 					} else {
-						native.Icon(c, workbenchFallbackIcon(item.ItemType)).Size(38, 38).TextColor(t.TextMuted)
+						native.Icon(c, workbenchFallbackIcon(item.ItemType)).Size(24, 24).TextColor(t.TextMuted)
 					}
 					if badgeIcon := workbenchMicroBadgeIcon(item.ItemType); badgeIcon != nil {
 						native.Row(c).Absolute().Right(0).Bottom(0).Size(18, 18).Radius(kit.PillRadius).
@@ -326,7 +412,12 @@ func (w *MainWindow) nativeWorkbenchTile(c *native.Context, m i18n.Messages, ite
 
 		if hovered {
 			native.Row(c).Absolute().Top(2).Right(2).Gap(2).Children(func() {
-				if workbenchMiniAction(c, icons.Settings, m.WorkbenchEditItem, false).Clicked() {
+				if item.ItemType == model.ItemTypeURL {
+					if workbenchMiniAction(c, icons.Refresh, m.WorkbenchRefreshIcons, false).Clicked() {
+						w.refreshWorkbenchItemIcon(item)
+					}
+				}
+				if workbenchMiniAction(c, icons.Pen, m.WorkbenchEditItem, false).Clicked() {
 					w.desktop.workbench.itemModal = workbenchItemModalState{
 						open:        true,
 						id:          item.ID,
@@ -337,8 +428,9 @@ func (w *MainWindow) nativeWorkbenchTile(c *native.Context, m i18n.Messages, ite
 						category:    item.Category,
 						target:      item.Target,
 						args:        item.Args,
-						workingDir:  item.WorkingDir,
-						runAsAdmin:  item.RunAsAdmin,
+						workingDir:   item.WorkingDir,
+						runAsAdmin:   item.RunAsAdmin,
+						showAdvanced: item.Args != "" || item.WorkingDir != "" || item.RunAsAdmin,
 					}
 				}
 				if workbenchMiniAction(c, icons.TrashBin, m.WorkbenchDeleteItem, true).Clicked() {
@@ -346,6 +438,76 @@ func (w *MainWindow) nativeWorkbenchTile(c *native.Context, m i18n.Messages, ite
 				}
 			})
 		}
+	})
+}
+
+func workbenchURLMonogram(name, target string) string {
+	s := strings.TrimSpace(name)
+	if s == "" {
+		s = strings.TrimSpace(target)
+	}
+	for _, r := range s {
+		return strings.ToUpper(string(r))
+	}
+	return "W"
+}
+
+var morandiPalette = []native.Color{
+	native.Hex("#5B7B7A"),
+	native.Hex("#6B7AA1"),
+	native.Hex("#8E7DBE"),
+	native.Hex("#B07D62"),
+	native.Hex("#6C9A8B"),
+	native.Hex("#A47148"),
+	native.Hex("#7A8B99"),
+	native.Hex("#9B6A6C"),
+}
+
+func workbenchMorandiColor(seed string) native.Color {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(strings.ToLower(strings.TrimSpace(seed))))
+	return morandiPalette[int(h.Sum32())%len(morandiPalette)]
+}
+
+func (w *MainWindow) openWorkbenchGroup(items []model.WorkbenchItem) {
+	svc := w.callbacks.Workbench
+	if svc == nil || len(items) == 0 {
+		return
+	}
+	batch := append([]model.WorkbenchItem(nil), items...)
+	go func() {
+		for i, it := range batch {
+			if i > 0 {
+				time.Sleep(120 * time.Millisecond)
+			}
+			_ = svc.OpenItem(context.Background(), it)
+		}
+	}()
+}
+
+func (w *MainWindow) refreshWorkbenchItemIcon(item model.WorkbenchItem) {
+	svc := w.callbacks.Workbench
+	if svc == nil {
+		return
+	}
+	if item.IconCacheFile != "" {
+		delete(w.desktop.workbench.iconFailed, item.IconCacheFile)
+		delete(w.desktop.workbench.iconBitmaps, item.IconCacheFile)
+	}
+	svc.RefreshItemIcon(context.Background(), item, func() {
+		w.Synchronize(func() { w.loadWorkbenchAsync() })
+	})
+}
+
+func (w *MainWindow) refreshWorkbenchWorkspaceIcons() {
+	svc := w.callbacks.Workbench
+	wsID := w.desktop.workbench.activeWorkspaceID
+	if svc == nil || wsID == "" {
+		return
+	}
+	w.desktop.workbench.iconFailed = nil
+	svc.RefreshWorkspaceIcons(context.Background(), wsID, func() {
+		w.Synchronize(func() { w.loadWorkbenchAsync() })
 	})
 }
 
@@ -562,48 +724,128 @@ func (w *MainWindow) nativeWorkbenchItemModal(c *native.Context, m i18n.Messages
 	if modal.id != "" {
 		title = m.WorkbenchEditItem
 	}
-	width, _ := c.Size()
+	p := kit.Colors(c)
+	width, height := c.Size()
 	native.Modal(c, &modal.open, func() {
-		native.Column(c).Width(min(540, max(360, width-80))).Gap(14).Children(func() {
-			kit.Heading(c, title)
-			kit.Panel(c, func() {
-				kit.Row(c, m.WorkbenchItemType, "", func() {
-					kit.Segmented(c, &modal.itemType, []kit.SelectOption{
-						{Value: string(model.ItemTypeApp), Label: m.WorkbenchTypeApp},
-						{Value: string(model.ItemTypeURL), Label: m.WorkbenchTypeURL},
-						{Value: string(model.ItemTypeFolder), Label: m.WorkbenchTypeFolder},
-					}, m.WorkbenchItemType)
-				})
-				kit.Stack(c, m.WorkbenchItemName, "", func() {
-					kit.TextInput(c, &modal.name).FillWidth().Label(m.WorkbenchItemName)
-				})
-				kit.Stack(c, m.WorkbenchItemCategory, "", func() {
-					kit.TextInput(c, &modal.category).FillWidth().Placeholder(m.WorkbenchDefaultCategory).Label(m.WorkbenchItemCategory)
-				})
-				kit.Stack(c, m.WorkbenchItemTarget, "", func() {
-					native.Row(c).FillWidth().Gap(8).AlignItems(native.Center).Children(func() {
-						kit.TextInput(c, &modal.target).Grow(1).Shrink(1).MinWidth(0).Label(m.WorkbenchItemTarget)
-						if modal.itemType == string(model.ItemTypeApp) {
-							if kit.Button(c, m.WorkbenchBrowseFile, icons.FolderOpen, false).Clicked() {
-								w.browseWorkbenchTarget(false)
-							}
-						} else if modal.itemType == string(model.ItemTypeFolder) {
-							if kit.Button(c, m.WorkbenchBrowseFolder, icons.FolderOpen, false).Clicked() {
-								w.browseWorkbenchTarget(true)
-							}
-						}
-					})
-				})
-				kit.Stack(c, m.WorkbenchItemDesc, "", func() {
-					kit.TextInput(c, &modal.description).FillWidth().Label(m.WorkbenchItemDesc)
-				})
-				if modal.itemType == string(model.ItemTypeApp) {
-					kit.Stack(c, m.WorkbenchItemArgs, "", func() {
-						kit.TextInput(c, &modal.args).FillWidth().Label(m.WorkbenchItemArgs)
-					})
-					kit.Toggle(c, &modal.runAsAdmin, m.WorkbenchItemAdmin, "")
+		native.Column(c).Width(min(540, max(380, width-80))).Gap(12).Children(func() {
+			// Fixed header
+			native.Row(c).FillWidth().AlignItems(native.Center).Children(func() {
+				kit.Heading(c, title).Grow(1).MinWidth(0)
+				if kit.IconButton(c, icons.Close, m.CatalogCancel).Clicked() {
+					modal.open = false
 				}
 			})
+
+			// Scrollable compact form body (prevents clipping on short windows)
+			native.Scroll(c).FillWidth().MaxHeight(max(220, height-180)).Padding(0, 6, 0, 0).Children(func() {
+				native.Column(c).FillWidth().Gap(10).Children(func() {
+					// Type row
+					native.Row(c).FillWidth().AlignItems(native.Center).Gap(8).Children(func() {
+						kit.Caption(c, m.WorkbenchItemType)
+						native.Spacer(c)
+						kit.Segmented(c, &modal.itemType, []kit.SelectOption{
+							{Value: string(model.ItemTypeApp), Label: m.WorkbenchTypeApp},
+							{Value: string(model.ItemTypeURL), Label: m.WorkbenchTypeURL},
+							{Value: string(model.ItemTypeFolder), Label: m.WorkbenchTypeFolder},
+						}, m.WorkbenchItemType)
+					})
+
+					// 2-column row: Name (grow) + Category (fixed 136px)
+					native.Row(c).FillWidth().Gap(10).AlignItems(native.End).Children(func() {
+						native.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(4).Children(func() {
+							kit.Caption(c, m.WorkbenchItemName)
+							kit.TextInput(c, &modal.name).FillWidth().Label(m.WorkbenchItemName)
+						})
+						native.Column(c).Width(136).Shrink(0).Gap(4).Children(func() {
+							kit.Caption(c, m.WorkbenchItemCategory)
+							kit.TextInput(c, &modal.category).FillWidth().Placeholder(m.WorkbenchDefaultCategory).Label(m.WorkbenchItemCategory)
+						})
+					})
+
+					// Workspace selector (only when multiple workspaces exist)
+					if len(w.desktop.workbench.workspaces) > 1 {
+						wsOptions := make([]kit.SelectOption, 0, len(w.desktop.workbench.workspaces))
+						for _, ws := range w.desktop.workbench.workspaces {
+							wsOptions = append(wsOptions, kit.SelectOption{Value: ws.ID, Label: ws.Name})
+						}
+						native.Row(c).FillWidth().AlignItems(native.Center).Gap(8).Children(func() {
+							kit.Caption(c, m.WorkbenchWorkspaceLabel)
+							native.Spacer(c)
+							native.Box(c).Width(180).Children(func() {
+								kit.Select(c, &modal.workspaceID, wsOptions)
+							})
+						})
+					}
+
+					// Target path / URL with auto-type detection + quick file/folder pickers
+					native.Column(c).FillWidth().Gap(4).Children(func() {
+						kit.Caption(c, m.WorkbenchItemTarget)
+						native.Row(c).FillWidth().Gap(6).AlignItems(native.Center).Children(func() {
+							targetInput := kit.TextInput(c, &modal.target).Grow(1).Shrink(1).MinWidth(0).Label(m.WorkbenchItemTarget)
+							if targetInput.Changed() {
+								if detected := detectWorkbenchItemType(modal.target); detected != "" {
+									modal.itemType = detected
+								}
+							}
+							if kit.IconButton(c, icons.WindowFrame, m.WorkbenchBrowseFile).Clicked() {
+								w.browseWorkbenchTarget(false)
+							}
+							if kit.IconButton(c, icons.FolderOpen, m.WorkbenchBrowseFolder).Clicked() {
+								w.browseWorkbenchTarget(true)
+							}
+						})
+					})
+
+					// Description
+					native.Column(c).FillWidth().Gap(4).Children(func() {
+						kit.Caption(c, m.WorkbenchItemDesc)
+						kit.TextInput(c, &modal.description).FillWidth().Label(m.WorkbenchItemDesc)
+					})
+
+					// Collapsible Advanced Settings for app shortcuts
+					if modal.itemType == string(model.ItemTypeApp) {
+						t := c.Theme()
+						advBtn := native.ButtonBase(c).FillWidth().MinHeight(28).Padding(2, 4).Gap(6).
+							Radius(kit.ItemRadius).Justify(native.Start).AlignItems(native.Center).
+							TextColor(t.TextMuted).Label(m.WorkbenchAdvanced)
+						if advBtn.Hovered() {
+							advBtn.Background(t.SurfaceHover).TextColor(t.Text)
+						}
+						chev := icons.AltArrowRight
+						if modal.showAdvanced {
+							chev = icons.AltArrowDown
+						}
+						if advBtn.Children(func() {
+							native.Icon(c, chev).Size(13, 13)
+							kit.Caption(c, m.WorkbenchAdvanced).FontWeight(500)
+						}).Clicked() {
+							modal.showAdvanced = !modal.showAdvanced
+						}
+						if modal.showAdvanced {
+							native.Column(c).FillWidth().Padding(8, 10).Gap(8).Radius(kit.ControlRadius).
+								Background(t.Surface.Mix(t.Background, 0.5)).Border(1, p.Hairline).Children(func() {
+								native.Column(c).FillWidth().Gap(4).Children(func() {
+									kit.Caption(c, m.WorkbenchItemArgs)
+									kit.TextInput(c, &modal.args).FillWidth().Label(m.WorkbenchItemArgs)
+								})
+								native.Column(c).FillWidth().Gap(4).Children(func() {
+									kit.Caption(c, m.ManagedWorkingDirectory)
+									native.Row(c).FillWidth().Gap(6).AlignItems(native.Center).Children(func() {
+										kit.TextInput(c, &modal.workingDir).Grow(1).Shrink(1).MinWidth(0).Label(m.ManagedWorkingDirectory)
+										if kit.IconButton(c, icons.FolderOpen, m.BrowseWorkingDirectory).Clicked() {
+											w.browseWorkbenchWorkingDir()
+										}
+									})
+								})
+								kit.Toggle(c, &modal.runAsAdmin, m.WorkbenchItemAdmin, "")
+							})
+						}
+					}
+				})
+			})
+
+			// Sticky footer (always visible)
+			native.Box(c).FillWidth().Height(1).Background(p.Hairline)
 			native.Row(c).FillWidth().Justify(native.End).Gap(8).Children(func() {
 				if kit.Button(c, m.CatalogCancel, nil, false).Clicked() {
 					modal.open = false
@@ -615,6 +857,45 @@ func (w *MainWindow) nativeWorkbenchItemModal(c *native.Context, m i18n.Messages
 			})
 		})
 	})
+}
+
+func detectWorkbenchItemType(rawTarget string) string {
+	s := strings.Trim(strings.TrimSpace(rawTarget), `"`)
+	if s == "" {
+		return ""
+	}
+	lower := strings.ToLower(s)
+	if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") ||
+		strings.HasPrefix(lower, "mailto:") || strings.HasPrefix(lower, "ms-settings:") {
+		return string(model.ItemTypeURL)
+	}
+	if strings.Contains(s, ".") && !strings.ContainsAny(s, ` \:`) {
+		return string(model.ItemTypeURL)
+	}
+	if info, err := os.Stat(s); err == nil {
+		if info.IsDir() {
+			return string(model.ItemTypeFolder)
+		}
+		return string(model.ItemTypeApp)
+	}
+	if strings.HasSuffix(s, `\`) || strings.HasSuffix(s, `/`) {
+		return string(model.ItemTypeFolder)
+	}
+	return string(model.ItemTypeApp)
+}
+
+func (w *MainWindow) browseWorkbenchWorkingDir() {
+	parent := w.desktop.window
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: parent, Directory: true})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		chosen := paths[0]
+		w.Synchronize(func() {
+			w.desktop.workbench.itemModal.workingDir = chosen
+		})
+	}()
 }
 
 func (w *MainWindow) browseWorkbenchTarget(directory bool) {
@@ -632,6 +913,11 @@ func (w *MainWindow) browseWorkbenchTarget(directory bool) {
 		w.Synchronize(func() {
 			modal := &w.desktop.workbench.itemModal
 			modal.target = chosen
+			if directory {
+				modal.itemType = string(model.ItemTypeFolder)
+			} else {
+				modal.itemType = string(model.ItemTypeApp)
+			}
 			if strings.TrimSpace(modal.name) == "" {
 				base := strings.TrimSuffix(chosen, ".exe")
 				if idx := strings.LastIndexAny(base, `\/`); idx >= 0 {
@@ -799,4 +1085,132 @@ func (w *MainWindow) clearWorkbenchIcons() {
 	wb.iconBitmaps = nil
 	wb.iconPending = nil
 	wb.iconFailed = nil
+}
+
+func (w *MainWindow) openWorkbenchBookmarkModal() {
+	bm := &w.desktop.workbench.bmModal
+	bm.open = true
+	bm.loading = true
+	bm.importing = false
+	bm.errMsg = ""
+	bm.query = ""
+	bm.folders = nil
+	go func() {
+		folders, err := service.DiscoverBrowserBookmarkFolders()
+		w.Synchronize(func() {
+			state := &w.desktop.workbench.bmModal
+			state.loading = false
+			if err != nil {
+				state.errMsg = err.Error()
+				return
+			}
+			state.folders = folders
+		})
+	}()
+}
+
+func (w *MainWindow) importWorkbenchBookmarkFolder(folder service.BookmarkFolder) {
+	svc := w.callbacks.Workbench
+	if svc == nil || w.desktop.workbench.bmModal.importing {
+		return
+	}
+	w.desktop.workbench.bmModal.importing = true
+	w.desktop.workbench.bmModal.errMsg = ""
+	defaultCat := i18n.For(w.settings.Language).WorkbenchDefaultCategory
+	go func() {
+		ws, count, err := svc.ImportBookmarkFolder(context.Background(), folder, "", defaultCat, func() {
+			w.Synchronize(func() { w.loadWorkbenchAsync() })
+		})
+		w.Synchronize(func() {
+			wb := &w.desktop.workbench
+			wb.bmModal.importing = false
+			if err != nil {
+				wb.bmModal.errMsg = err.Error()
+				return
+			}
+			wb.bmModal.open = false
+			wb.activeWorkspaceID = ws.ID
+			wb.notice = fmt.Sprintf(i18n.For(w.settings.Language).WorkbenchImportBookmarksDone, ws.Name, count)
+			w.loadWorkbenchAsync()
+		})
+	}()
+}
+
+func (w *MainWindow) nativeWorkbenchBookmarkModal(c *native.Context, m i18n.Messages) {
+	bm := &w.desktop.workbench.bmModal
+	if !bm.open {
+		return
+	}
+	p, t := kit.Colors(c), c.Theme()
+	width, _ := c.Size()
+	native.Modal(c, &bm.open, func() {
+		native.Column(c).Width(min(560, max(380, width-80))).Gap(14).Children(func() {
+			native.Row(c).FillWidth().AlignItems(native.Center).Children(func() {
+				kit.Heading(c, m.WorkbenchImportBookmarksTitle).Grow(1).MinWidth(0)
+				if kit.IconButton(c, icons.Close, m.CatalogCancel).Clicked() {
+					bm.open = false
+				}
+			})
+			kit.TextInput(c, &bm.query).FillWidth().Radius(kit.PillRadius).
+				Placeholder(m.WorkbenchImportBookmarksSearch).Label(m.WorkbenchImportBookmarksSearch)
+
+			if bm.errMsg != "" {
+				native.Row(c).FillWidth().Padding(8, 12).Radius(kit.ControlRadius).Background(p.DangerSoft).Children(func() {
+					kit.Help(c, bm.errMsg).TextColor(t.Danger)
+				})
+			}
+
+			if bm.loading {
+				native.Row(c).FillWidth().Padding(24).Justify(native.Center).AlignItems(native.Center).Gap(8).Children(func() {
+					kit.Loader(c)
+				})
+			} else {
+				q := strings.ToLower(strings.TrimSpace(bm.query))
+				var filtered []service.BookmarkFolder
+				for _, f := range bm.folders {
+					if q == "" ||
+						strings.Contains(strings.ToLower(f.FolderPath), q) ||
+						strings.Contains(strings.ToLower(f.FolderName), q) ||
+						strings.Contains(strings.ToLower(f.Browser), q) {
+						filtered = append(filtered, f)
+					}
+				}
+				if len(filtered) == 0 {
+					native.Column(c).FillWidth().Padding(24).AlignItems(native.Center).Children(func() {
+						kit.Help(c, m.WorkbenchImportBookmarksEmpty).TextAlign(native.Center)
+					})
+				} else {
+					native.Scroll(c).FillWidth().Height(320).Padding(0, programScrollbarGutter, 0, 0).Children(func() {
+						native.Column(c).FillWidth().Gap(6).Children(func() {
+							for i, f := range filtered {
+								folder := f
+								native.Row(c).Key(fmt.Sprintf("bm-%d-%s-%s", i, folder.Browser, folder.FolderPath)).
+									FillWidth().Padding(8, 10).Radius(kit.ControlRadius).
+									Background(p.Panel).Border(1, p.Hairline).Gap(8).AlignItems(native.Center).Children(func() {
+									kit.Badge(c, folder.Browser, kit.ToneAccent)
+									native.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+										native.Text(c, folder.FolderPath).SingleLine().Ellipsis("…").Tooltip(folder.FolderPath)
+										if folder.Profile != "" && folder.Profile != "Default" {
+											kit.Caption(c, folder.Profile)
+										}
+									})
+									kit.Badge(c, fmt.Sprintf(m.HeaderItemCount, len(folder.Links)), kit.ToneNeutral)
+									if kit.PrimaryButton(c, m.WorkbenchImportBookmarks, nil, bm.importing).
+										Disabled(bm.importing).Shrink(0).Clicked() {
+										w.importWorkbenchBookmarkFolder(folder)
+									}
+								})
+							}
+						})
+					})
+				}
+			}
+
+			native.Row(c).FillWidth().Justify(native.End).Children(func() {
+				if kit.Button(c, m.CatalogCancel, nil, false).Clicked() {
+					bm.open = false
+				}
+			})
+		})
+	})
 }

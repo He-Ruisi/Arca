@@ -212,6 +212,7 @@ type Settings struct {
 	SchemaVersion                 int               `json:"schemaVersion"`
 	Language                      string            `json:"language"`
 	Theme                         string            `json:"theme,omitempty"`
+	RadiusLevel                   string            `json:"radiusLevel,omitempty"`
 	RunAtLogon                    bool              `json:"runAtLogon"`
 	StartMinimizedToTray          bool              `json:"startMinimizedToTray"`
 	ExitAfterManagedAppsCompleted bool              `json:"exitAfterManagedAppsCompleted"`

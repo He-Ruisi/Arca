@@ -5,7 +5,6 @@ package ui
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/egoist/mygo"
 	native "github.com/egoist/mygo/ui"
@@ -22,24 +21,26 @@ type nirsoftAVModalState struct {
 }
 
 type nirsoftState struct {
-	initialized bool
-	loading     bool
-	downloading string
-	query       string
-	category    string
-	categories  []string
-	tools       []model.NirSoftToolView
-	selected    int
-	list        native.ListState
-	split       kit.SplitState
-	statusError string
-	notice      string
-	avModal     nirsoftAVModalState
-	iconBitmaps map[string]*native.Bitmap
-	iconPending map[string]bool
-	iconFailed  map[string]bool
-	iconCtx     context.Context
-	iconCancel  context.CancelFunc
+	initialized   bool
+	loading       bool
+	downloading   string
+	query         string
+	category      string
+	onlyInstalled bool
+	detailOpen    bool
+	categories    []string
+	tools         []model.NirSoftToolView
+	selected      int
+	list          native.ListState
+	split         kit.SplitState
+	statusError   string
+	notice        string
+	avModal       nirsoftAVModalState
+	iconBitmaps   map[string]*native.Bitmap
+	iconPending   map[string]bool
+	iconFailed    map[string]bool
+	iconCtx       context.Context
+	iconCancel    context.CancelFunc
 }
 
 func (w *MainWindow) ensureNirSoftInitialized() {
@@ -49,6 +50,7 @@ func (w *MainWindow) ensureNirSoftInitialized() {
 	}
 	ns.initialized = true
 	ns.selected = -1
+	ns.detailOpen = true
 	if ns.category == "" {
 		ns.category = "all"
 	}
@@ -84,8 +86,18 @@ func (w *MainWindow) loadNirSoftAsync() {
 	ns.statusError = ""
 	query := ns.query
 	category := ns.category
+	onlyInstalled := ns.onlyInstalled
 	go func() {
 		tools, err := svc.ListTools(context.Background(), query, category)
+		if err == nil && onlyInstalled {
+			var filtered []model.NirSoftToolView
+			for _, item := range tools {
+				if item.Installed {
+					filtered = append(filtered, item)
+				}
+			}
+			tools = filtered
+		}
 		w.Synchronize(func() {
 			state := &w.desktop.nirsoft
 			state.loading = false
@@ -125,29 +137,41 @@ func (w *MainWindow) nativeNirSoft(c *native.Context, m i18n.Messages) {
 		return
 	}
 
-	native.Row(c).FillWidth().GapX(12).GapY(8).Wrap().AlignItems(native.Center).Children(func() {
-		native.Box(c).Basis(260).Grow(1).MinWidth(180).Children(func() {
-			if kit.TextInput(c, &ns.query).FillWidth().Placeholder(m.NirSoftSearchPlaceholder).Label(m.NirSoftSearchPlaceholder).Changed() {
+	p, t := kit.Colors(c), c.Theme()
+	// 3-group top toolbar aligned with Local Apps: Left filter | Center pill search | Right icon actions.
+	native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Wrap().Children(func() {
+		native.Row(c).Gap(6).Shrink(0).AlignItems(native.Center).Children(func() {
+			catOptions := []kit.SelectOption{{Value: "all", Label: m.NirSoftCategoryAll}}
+			for _, cat := range ns.categories {
+				catOptions = append(catOptions, kit.SelectOption{Value: cat, Label: cat})
+			}
+			if catalogIconSelect(c, &ns.category, catOptions, icons.Grid, m.NirSoftCategoryAll, ns.category != "all") {
 				w.loadNirSoftAsync()
 			}
 		})
-		catOptions := []kit.SelectOption{{Value: "all", Label: m.NirSoftCategoryAll}}
-		for _, cat := range ns.categories {
-			catOptions = append(catOptions, kit.SelectOption{Value: cat, Label: cat})
-		}
-		native.Box(c).Width(140).Shrink(0).Children(func() {
-			changed, _ := kit.Select(c, &ns.category, catOptions)
-			if changed {
+
+		native.Box(c).Basis(180).Grow(1).MinWidth(120).Children(func() {
+			if kit.TextInput(c, &ns.query).FillWidth().Radius(kit.PillRadius).
+				Placeholder(m.NirSoftSearchPlaceholder).Label(m.NirSoftSearchPlaceholder).Changed() {
 				w.loadNirSoftAsync()
 			}
 		})
-		kit.Badge(c, fmt.Sprintf(m.NirSoftCount, len(ns.tools)), kit.ToneNeutral)
-		if kit.Button(c, m.NirSoftCopyDir, icons.FolderOpen, false).Clicked() {
-			w.copyNirSoftManagedDir(m.NirSoftCopiedDir)
-		}
+
+		native.Row(c).Gap(4).Shrink(0).AlignItems(native.Center).Children(func() {
+			if catalogToolbarIconToggle(c, icons.Check, m.NirSoftInstalled, ns.onlyInstalled, t.Success).Clicked() {
+				ns.onlyInstalled = !ns.onlyInstalled
+				w.loadNirSoftAsync()
+			}
+			native.Box(c).Width(1).Height(16).Background(p.Hairline).Margin(0, 4).Shrink(0)
+			if kit.IconButton(c, icons.FolderOpen, m.NirSoftCopyDir).Clicked() {
+				w.copyNirSoftManagedDir(m.NirSoftCopiedDir)
+			}
+			if catalogToolbarIconToggle(c, icons.PanelRight, m.CatalogDetailToggle, ns.detailOpen, t.Text).Clicked() {
+				ns.detailOpen = !ns.detailOpen
+			}
+		})
 	})
 
-	p, t := kit.Colors(c), c.Theme()
 	if ns.statusError != "" {
 		native.Row(c).FillWidth().Padding(8, 12).Radius(kit.ControlRadius).Background(p.DangerSoft).Children(func() {
 			kit.Help(c, ns.statusError).TextColor(t.Danger)
@@ -158,66 +182,142 @@ func (w *MainWindow) nativeNirSoft(c *native.Context, m i18n.Messages) {
 		})
 	}
 
-	area := native.Column(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(p.Hairline)
-	area.Children(func() {
-		width, _ := c.Size()
-		if width < 908 {
-			native.Column(c).FillWidth().Height(220).Shrink(0).Children(func() { w.nativeNirSoftList(c, m) })
-			native.Column(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(p.Hairline).Children(func() { w.nativeNirSoftDetail(c, m) })
-		} else {
-			kit.Split(c, &ns.split, kit.SplitOptions{Label: m.ResizePanels, MinFirst: 28, MinSecond: 32},
-				func() { w.nativeNirSoftList(c, m) },
-				func() { w.nativeNirSoftDetail(c, m) },
-			).Grow(1).MinHeight(0)
+	showDetail := ns.detailOpen && ns.selected >= 0 && ns.selected < len(ns.tools)
+	native.Row(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(p.Hairline).Children(func() {
+		native.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
+			w.nativeNirSoftList(c, m, showDetail)
+		})
+		if showDetail {
+			native.Column(c).Width(296).Shrink(0).FillHeight().BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Children(func() {
+				w.nativeNirSoftDetail(c, m)
+			})
 		}
 	})
 }
 
-func (w *MainWindow) nativeNirSoftList(c *native.Context, m i18n.Messages) {
+func (w *MainWindow) nativeNirSoftList(c *native.Context, m i18n.Messages, detailOpen bool) {
 	ns := &w.desktop.nirsoft
-	area := native.Column(c).Fill().Padding(12, 12, 12, 0).Gap(4)
-	area.Children(func() {
-		if len(ns.tools) == 0 {
-			native.Column(c).Fill().Justify(native.Center).AlignItems(native.Center).Padding(24).Children(func() {
-				kit.Help(c, m.NirSoftEmpty).TextAlign(native.Center)
-			})
-			return
-		}
+	p, theme := kit.Colors(c), c.Theme()
+	winW, _ := c.Size()
+	compact := detailOpen && winW < 1180
 
-		theme := c.Theme()
-		listTheme := *theme
-		listTheme.Accent, listTheme.AccentText = kit.Colors(c).Selected, theme.Text
-		c.SetTheme(&listTheme)
-		native.List(c, &ns.list, len(ns.tools), func(index int) {
-			c.SetTheme(theme)
-			defer c.SetTheme(&listTheme)
-			item := ns.tools[index]
-			native.Row(c).FillWidth().Padding(8, 10).Gap(10).AlignItems(native.Center).Children(func() {
+	if ns.loading && len(ns.tools) == 0 {
+		native.Column(c).Fill().Justify(native.Center).AlignItems(native.Center).Padding(24).Children(func() {
+			kit.Loader(c)
+		})
+		return
+	}
+	if len(ns.tools) == 0 {
+		native.Column(c).Fill().Justify(native.Center).AlignItems(native.Center).Padding(24).Children(func() {
+			kit.Help(c, m.NirSoftEmpty).TextAlign(native.Center)
+		})
+		return
+	}
+
+	const quickActionW float32 = 28
+	const catColW float32 = 84
+	const verColW float32 = 64
+	const statusColW float32 = 52
+
+	// Fixed column header row aligned with Local Apps
+	native.Row(c).FillWidth().Shrink(0).Padding(8, 10+programScrollbarGutter, 8, 10).Gap(10).
+		BorderWidth(0, 0, 1, 0).BorderColor(p.Hairline).AlignItems(native.Center).Children(func() {
+		kit.Caption(c, m.CatalogSortName).Grow(1).Shrink(1).MinWidth(140).FontWeight(600).SingleLine()
+		if !compact {
+			kit.Caption(c, m.CatalogCategory).Width(catColW).Shrink(0).FontWeight(600).SingleLine()
+			kit.Caption(c, m.CatalogVersion).Width(verColW).Shrink(0).FontWeight(600).SingleLine().TextAlign(native.End)
+		}
+		kit.Caption(c, m.CatalogColSource).Width(statusColW).Shrink(0).FontWeight(600).SingleLine().TextAlign(native.End)
+		native.Box(c).Width(quickActionW).Shrink(0)
+	})
+
+	prevSelected := ns.selected
+	listTheme := *theme
+	listTheme.Accent, listTheme.AccentText = p.Selected, theme.Text
+	c.SetTheme(&listTheme)
+	native.List(c, &ns.list, len(ns.tools), func(index int) {
+		c.SetTheme(theme)
+		defer c.SetTheme(&listTheme)
+		item := ns.tools[index]
+		row := native.Row(c).FillWidth().MinHeight(34).Padding(5, 10).Gap(10).AlignItems(native.Center)
+		if index%2 == 1 && index != ns.selected {
+			row.Background(theme.Surface.Mix(theme.Background, 0.55))
+		}
+		showQuick := row.Hovered() || index == ns.selected
+		row.Children(func() {
+			native.Row(c).Grow(1).Shrink(1).MinWidth(140).Gap(8).AlignItems(native.Center).Children(func() {
 				if bmp := w.nirsoftIcon(item.IconCacheFile); bmp != nil {
-					native.Image(c, bmp).Size(24, 24).Shrink(0)
+					native.Image(c, bmp).Size(20, 20).Shrink(0)
 				} else {
-					native.Icon(c, icons.Stopwatch).Size(24, 24).Shrink(0).TextColor(theme.TextMuted)
+					catalogFallbackIcon(c, item.Tool.ZhName, 20)
 				}
-				native.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-					native.Text(c, item.Tool.ZhName).SingleLine().Ellipsis("…").Tooltip(item.Tool.ZhName)
-					sub := item.Tool.Category
-					if len(item.Tool.Tags) > 0 {
-						sub += " · " + strings.Join(item.Tool.Tags[:min(3, len(item.Tool.Tags))], " / ")
-					}
-					kit.Caption(c, sub).SingleLine().Ellipsis("…")
-				})
+				native.Text(c, item.Tool.ZhName).SingleLine().Ellipsis("…").Tooltip(item.Tool.ZhName).Shrink(1).MinWidth(0)
 				if item.Tool.IsAVSensitive {
-					kit.Badge(c, "⚠️ "+m.NirSoftAVBadge, kit.ToneWarning)
-				}
-				if item.HasUpdate {
-					kit.Badge(c, m.NirSoftHasUpdate, kit.ToneAccent)
-				} else if item.Installed {
-					kit.Badge(c, m.NirSoftInstalled, kit.ToneSuccess)
+					native.Box(c).Size(7, 7).Radius(kit.PillRadius).Background(theme.Warning).Shrink(0).Tooltip(m.NirSoftAVBadge)
 				}
 			})
-		}).Grow(1).MinHeight(0).Padding(0, programScrollbarGutter, 0, 0).Gap(4).Label(m.NirSoftTab)
-		c.SetTheme(theme)
-	})
+			if !compact {
+				cat := item.Tool.Category
+				if cat == "" {
+					cat = "—"
+				}
+				kit.Caption(c, cat).Width(catColW).Shrink(0).SingleLine().Ellipsis("…").Tooltip(cat)
+				ver := item.Tool.Version
+				if ver == "" {
+					ver = "—"
+				}
+				kit.Caption(c, ver).Width(verColW).Shrink(0).SingleLine().TextAlign(native.End)
+			}
+			statusText := "—"
+			statusColor := theme.TextMuted
+			if item.HasUpdate {
+				statusText = m.NirSoftHasUpdate
+				statusColor = theme.Accent
+			} else if item.Installed {
+				statusText = m.NirSoftInstalled
+				statusColor = theme.Success
+			}
+			kit.Caption(c, statusText).Width(statusColW).Shrink(0).SingleLine().TextAlign(native.End).TextColor(statusColor)
+
+			native.Box(c).Width(quickActionW).Height(24).Shrink(0).Justify(native.Center).AlignItems(native.Center).Children(func() {
+				if showQuick {
+					if item.Installed {
+						playBtn := native.ButtonBase(c).Size(24, 24).Radius(kit.ItemRadius).
+							Justify(native.Center).AlignItems(native.Center).
+							TextColor(theme.TextMuted).Label(m.CatalogLaunch + " " + item.Tool.ZhName).Tooltip(m.CatalogLaunch)
+						if playBtn.Pressed() {
+							playBtn.Background(theme.SurfacePressed).TextColor(theme.Text)
+						} else if playBtn.Hovered() {
+							playBtn.Background(theme.SurfaceHover).TextColor(theme.Text)
+						}
+						if playBtn.Children(func() {
+							native.Icon(c, icons.Play).Size(13, 13)
+						}).Clicked() {
+							w.launchNirSoftTool(item.Tool.Slug, false)
+						}
+					} else {
+						getBtn := native.ButtonBase(c).Size(24, 24).Radius(kit.ItemRadius).
+							Justify(native.Center).AlignItems(native.Center).
+							TextColor(theme.TextMuted).Label(m.NirSoftGet + " " + item.Tool.ZhName).Tooltip(m.NirSoftGet)
+						if getBtn.Disabled(ns.downloading != ""); getBtn.Pressed() {
+							getBtn.Background(theme.SurfacePressed).TextColor(theme.Text)
+						} else if getBtn.Hovered() {
+							getBtn.Background(theme.SurfaceHover).TextColor(theme.Text)
+						}
+						if getBtn.Children(func() {
+							native.Icon(c, icons.Add).Size(13, 13)
+						}).Clicked() {
+							w.requestNirSoftInstall(item.Tool)
+						}
+					}
+				}
+			})
+		})
+	}).Grow(1).MinHeight(0).Padding(0, programScrollbarGutter, 0, 0).Gap(1).Label(m.NirSoftTab)
+	c.SetTheme(theme)
+	if ns.selected != prevSelected && ns.selected >= 0 {
+		ns.detailOpen = true
+	}
 }
 
 func (w *MainWindow) nativeNirSoftDetail(c *native.Context, m i18n.Messages) {
@@ -231,84 +331,114 @@ func (w *MainWindow) nativeNirSoftDetail(c *native.Context, m i18n.Messages) {
 	view := ns.tools[ns.selected]
 	tool := view.Tool
 	busyThis := ns.downloading == tool.Slug
+	t := c.Theme()
 
-	native.Scroll(c).Fill().Padding(16, 20).Children(func() {
-		native.Column(c).FillWidth().Gap(kit.GroupGap).Children(func() {
-			native.Column(c).FillWidth().Gap(8).Children(func() {
-				native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Wrap().Children(func() {
-					if bmp := w.nirsoftIcon(view.IconCacheFile); bmp != nil {
-						native.Image(c, bmp).Size(36, 36).Shrink(0)
-					} else {
-						native.Icon(c, icons.Stopwatch).Size(36, 36).Shrink(0).TextColor(c.Theme().TextMuted)
-					}
-					kit.Heading(c, tool.ZhName).Grow(1).Shrink(1).MinWidth(0)
-					if tool.Category != "" {
-						kit.Badge(c, tool.Category, kit.ToneNeutral)
-					}
+	native.Scroll(c).Fill().Padding(14, 16).Children(func() {
+		native.Column(c).FillWidth().Gap(12).Children(func() {
+			// Drawer Header: 40px Icon + Title + Slug + Close (X)
+			native.Row(c).FillWidth().Gap(10).AlignItems(native.Start).Children(func() {
+				if bmp := w.nirsoftIcon(view.IconCacheFile); bmp != nil {
+					native.Image(c, bmp).Size(40, 40).Shrink(0)
+				} else {
+					catalogFallbackIcon(c, tool.ZhName, 40)
+				}
+				native.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+					native.Text(c, tool.ZhName).FontSize(15).FontWeight(600).SingleLine().Ellipsis("…").Tooltip(tool.ZhName)
+					kit.Caption(c, tool.Slug).SingleLine().Ellipsis("…")
+				})
+				if kit.IconButton(c, icons.Close, m.CatalogCancel).Clicked() {
+					ns.detailOpen = false
+				}
+			})
+
+			if tool.ZhDesc != "" {
+				kit.Caption(c, tool.ZhDesc).FillWidth()
+			}
+
+			// Badges (AV warning / tags)
+			if tool.IsAVSensitive || len(tool.Tags) > 0 {
+				native.Row(c).FillWidth().Gap(6).Wrap().AlignItems(native.Center).Children(func() {
 					if tool.IsAVSensitive {
 						kit.Badge(c, "⚠️ "+m.NirSoftAVBadge, kit.ToneWarning)
 					}
-					if view.HasUpdate {
-						kit.Badge(c, m.NirSoftHasUpdate, kit.ToneAccent)
-					} else if view.Installed {
-						kit.Badge(c, m.NirSoftInstalled, kit.ToneSuccess)
+					for _, tag := range tool.Tags {
+						kit.Badge(c, tag, kit.ToneAccent)
 					}
 				})
-				kit.Body(c, tool.ZhDesc)
-				if len(tool.Tags) > 0 {
-					native.Row(c).FillWidth().Gap(6).Wrap().AlignItems(native.Center).Children(func() {
-						kit.Caption(c, m.NirSoftTagsLabel+":")
-						for _, tag := range tool.Tags {
-							kit.Badge(c, tag, kit.ToneAccent)
+			}
+
+			// Action Row 1: Primary (Launch if installed, else Get) + Admin + Open Location
+			if !view.Installed || view.HasUpdate {
+				actionLabel := m.NirSoftGet
+				if view.HasUpdate {
+					actionLabel = m.NirSoftUpdate
+				}
+				if busyThis {
+					actionLabel = m.NirSoftDownloading
+				}
+				if kit.PrimaryButton(c, actionLabel, icons.Add, busyThis).FillWidth().Disabled(ns.downloading != "").Clicked() {
+					w.requestNirSoftInstall(tool)
+				}
+			}
+			if view.Installed {
+				native.Row(c).FillWidth().Gap(8).AlignItems(native.Center).Children(func() {
+					if kit.PrimaryButton(c, m.CatalogLaunch, icons.Play, false).Grow(1).Clicked() {
+						w.launchNirSoftTool(tool.Slug, false)
+					}
+					if kit.Button(c, "", icons.Shield, false).Size(kit.ControlHeight, kit.ControlHeight).Padding(0).
+						Label(m.CatalogRunAsAdmin).Tooltip(m.CatalogRunAsAdmin).Clicked() {
+						w.launchNirSoftTool(tool.Slug, true)
+					}
+					if kit.Button(c, "", icons.FolderOpen, false).Size(kit.ControlHeight, kit.ControlHeight).Padding(0).
+						Label(m.CatalogOpenLocation).Tooltip(m.CatalogOpenLocation).Clicked() {
+						w.openNirSoftLocation(tool.Slug)
+					}
+				})
+
+				// Action Row 2: Remove + Send to Workbench
+				native.Row(c).FillWidth().Gap(6).AlignItems(native.Center).Children(func() {
+					if kit.QuietDangerButton(c, m.CatalogRemoveDir, icons.TrashBin, false).Grow(1).Padding(0, 8).Gap(4).Border(1, t.Border).Disabled(ns.downloading != "").Clicked() {
+						w.removeNirSoftTool(tool.Slug)
+					}
+					if w.callbacks.Workbench != nil {
+						if kit.Button(c, "", icons.Rocket, false).Size(kit.ControlHeight, kit.ControlHeight).Padding(0).
+							Label(m.WorkbenchSendToWorkbench).Tooltip(m.WorkbenchSendToWorkbench).Clicked() {
+							w.sendCatalogAppToWorkbench(nirsoft.ToMergedApp(view))
+						}
+					}
+				})
+			}
+
+			// Compact white rounded cards aligned with Local Apps
+			native.Column(c).FillWidth().Gap(10).Children(func() {
+				// Card 1: Basic Info
+				kit.Panel(c, func() {
+					if tool.Version != "" {
+						catalogMetaRow(c, m.CatalogVersion, tool.Version, true)
+					}
+					if tool.Category != "" {
+						catalogMetaRow(c, m.CatalogCategory, tool.Category, false)
+					}
+					statusVal := "—"
+					if view.HasUpdate {
+						statusVal = m.NirSoftHasUpdate
+					} else if view.Installed {
+						statusVal = m.NirSoftInstalled
+					}
+					catalogMetaRow(c, m.CatalogColSource, statusVal, false)
+				})
+
+				// Card 2: Paths & Source URL
+				if view.Installed || tool.URL64 != "" {
+					kit.Panel(c, func() {
+						if view.Installed && view.InstalledInfo.ExePath != "" {
+							catalogCompactPathRow(c, m.CatalogExePath, view.InstalledInfo.ExePath)
+						}
+						if tool.URL64 != "" {
+							catalogCompactPathRow(c, m.NirSoftSourceURL, tool.URL64)
 						}
 					})
 				}
-
-				native.Row(c).FillWidth().Gap(8).Wrap().AlignItems(native.Center).Children(func() {
-					if !view.Installed || view.HasUpdate {
-						actionLabel := m.NirSoftGet
-						if view.HasUpdate {
-							actionLabel = m.NirSoftUpdate
-						}
-						if busyThis {
-							actionLabel = m.NirSoftDownloading
-						}
-						if kit.PrimaryButton(c, actionLabel, icons.Add, busyThis).Disabled(ns.downloading != "").Clicked() {
-							w.requestNirSoftInstall(tool)
-						}
-					}
-					if view.Installed {
-						if kit.PrimaryButton(c, m.CatalogLaunch, icons.Play, false).Clicked() {
-							w.launchNirSoftTool(tool.Slug, false)
-						}
-						if kit.Button(c, m.CatalogRunAsAdmin, icons.Rocket, false).Clicked() {
-							w.launchNirSoftTool(tool.Slug, true)
-						}
-						if kit.Button(c, m.CatalogOpenLocation, icons.FolderOpen, false).Clicked() {
-							w.openNirSoftLocation(tool.Slug)
-						}
-						if w.callbacks.Workbench != nil {
-							if kit.Button(c, m.WorkbenchSendToWorkbench, icons.Rocket, false).Clicked() {
-								w.sendCatalogAppToWorkbench(nirsoft.ToMergedApp(view))
-							}
-						}
-						if kit.QuietDangerButton(c, m.CatalogRemoveDir, icons.TrashBin, false).Disabled(ns.downloading != "").Clicked() {
-							w.removeNirSoftTool(tool.Slug)
-						}
-					}
-				})
-			})
-
-			kit.Section(c, nil, m.CatalogDetailsTitle, "", func() {
-				kit.Panel(c, func() {
-					kit.Row(c, m.CatalogVersion, "", func() { kit.Mono(c, tool.Version).Selectable() })
-					if view.Installed {
-						kit.Stack(c, m.CatalogExePath, "", func() { kit.Mono(c, view.InstalledInfo.ExePath).Selectable() })
-					}
-					if tool.URL64 != "" {
-						kit.Stack(c, m.NirSoftSourceURL, "", func() { kit.Mono(c, tool.URL64).Selectable() })
-					}
-				})
 			})
 		})
 	})

@@ -142,3 +142,125 @@ func Colors(dark bool) Palette {
 	}
 	return lightPalette
 }
+
+// PresetInfo describes one of Arca's 6 curated minimalist color themes (inspired by Neinote_ReX).
+type PresetInfo struct {
+	ID      string
+	NameZh  string
+	NameEn  string
+	Dark    bool
+	Bg      ui.Color
+	Sidebar ui.Color
+	Accent  ui.Color
+}
+
+var themePresets = []PresetInfo{
+	{ID: "light", NameZh: "清爽白", NameEn: "Light", Dark: false, Bg: ui.Hex("#ffffff"), Sidebar: ui.Hex("#eaecf0"), Accent: ui.Hex("#18181b")},
+	{ID: "dark", NameZh: "沉浸黑", NameEn: "Dark", Dark: true, Bg: ui.Hex("#1c1c21"), Sidebar: ui.Hex("#0c0c0f"), Accent: ui.Hex("#6366f1")},
+	{ID: "teal", NameZh: "薄荷青", NameEn: "Teal", Dark: false, Bg: ui.Hex("#ffffff"), Sidebar: ui.Hex("#e4eef2"), Accent: ui.Hex("#0d9488")},
+	{ID: "claude", NameZh: "暖杏色", NameEn: "Claude", Dark: false, Bg: ui.Hex("#faf9f5"), Sidebar: ui.Hex("#e8e3d8"), Accent: ui.Hex("#b5490f")},
+	{ID: "twilight", NameZh: "暮光紫", NameEn: "Twilight", Dark: false, Bg: ui.Hex("#faf8ff"), Sidebar: ui.Hex("#e8e0f8"), Accent: ui.Hex("#7c3aed")},
+	{ID: "sand", NameZh: "暖砂金", NameEn: "Sand", Dark: false, Bg: ui.Hex("#fffdf7"), Sidebar: ui.Hex("#ede3ce"), Accent: ui.Hex("#b45309")},
+}
+
+// Presets returns all 6 curated color themes in display order.
+func Presets() []PresetInfo {
+	return append([]PresetInfo(nil), themePresets...)
+}
+
+// FrameRadius maps the 4 corner-radius levels to Neinote_ReX-inspired outer frame radii in DIPs.
+func FrameRadius(level string) float32 {
+	switch level {
+	case "none":
+		return 0
+	case "sm":
+		return 6
+	case "lg":
+		return 14
+	default:
+		return 10
+	}
+}
+
+// ControlRadiusFor maps the 4 corner-radius levels to Neinote_ReX-inspired control radii in DIPs.
+func ControlRadiusFor(level string) float32 {
+	switch level {
+	case "none":
+		return 2
+	case "sm":
+		return 4
+	case "lg":
+		return 10
+	default:
+		return 6
+	}
+}
+
+// PresetTheme returns the ui.Theme and Palette for one of the 6 curated palettes.
+// An empty or unknown presetID falls back to the system light/dark theme.
+func PresetTheme(id string, darkFallback bool) (ui.Theme, Palette) {
+	switch id {
+	case "light":
+		return makeLightPreset("#ffffff", "#eaecf0", "#ffffff", "#d8dce2", "#09090b", "#646a73", "#18181b", "#27272a", "#3f3f46", "#e4e7ec")
+	case "teal":
+		return makeLightPreset("#ffffff", "#e4eef2", "#ffffff", "#cfe0e6", "#0f172a", "#475569", "#0d9488", "#0f766e", "#115e59", "#ccfbf1")
+	case "claude":
+		return makeLightPreset("#faf9f5", "#e8e3d8", "#fdfcf9", "#d5cec1", "#1f1c18", "#6e665e", "#b5490f", "#9a3d0c", "#7c3109", "#ece6db")
+	case "twilight":
+		return makeLightPreset("#faf8ff", "#e8e0f8", "#ffffff", "#d9cff0", "#1b1525", "#695d7a", "#7c3aed", "#6d28d9", "#5b21b6", "#ede9fe")
+	case "sand":
+		return makeLightPreset("#fffdf7", "#ede3ce", "#fffef9", "#ddd1b8", "#201b15", "#706556", "#b45309", "#92400e", "#78350f", "#fef3c7")
+	case "dark":
+		t := darkTheme
+		t.Background = ui.Hex("#1c1c21")
+		t.Surface = ui.Hex("#27272d")
+		t.SurfaceHover = ui.Hex("#32323a")
+		t.SurfacePressed = ui.Hex("#3c3c46")
+		t.Border = ui.Hex("#383842")
+		t.Text = ui.Hex("#fafafa")
+		t.TextMuted = ui.Hex("#a1a1aa")
+		t.Accent = ui.Hex("#6366f1")
+		t.AccentHover = ui.Hex("#818cf8")
+		t.AccentPressed = ui.Hex("#4f46e5")
+		t.AccentText = ui.Hex("#ffffff")
+		p := darkPalette
+		p.Panel = ui.Hex("#232329")
+		p.Sidebar = ui.Hex("#0c0c0f")
+		p.Selected = ui.Hex("#2d2d38")
+		p.Hairline = ui.RGBA(255, 255, 255, 0.10)
+		p.AccentSoft = ui.RGBA(99, 102, 241, 0.18)
+		p.InfoSoft = ui.Hex("#27272d")
+		return t, p
+	default:
+		if darkFallback {
+			return darkTheme, darkPalette
+		}
+		return lightTheme, lightPalette
+	}
+}
+
+func makeLightPreset(bg, sidebar, panel, border, text, muted, accent, accentHover, accentPressed, accentSoft string) (ui.Theme, Palette) {
+	t := lightTheme
+	t.Background = ui.Hex(bg)
+	t.Surface = ui.Hex(sidebar)
+	t.SurfaceHover = ui.Hex(sidebar).Mix(ui.Hex(text), 0.06)
+	t.SurfacePressed = ui.Hex(sidebar).Mix(ui.Hex(text), 0.11)
+	t.Border = ui.Hex(border)
+	t.Text = ui.Hex(text)
+	t.TextMuted = ui.Hex(muted)
+	t.Accent = ui.Hex(accent)
+	t.AccentHover = ui.Hex(accentHover)
+	t.AccentPressed = ui.Hex(accentPressed)
+	t.AccentText = ui.Hex("#ffffff")
+	t.Selection = ui.Hex(accent).Mix(ui.Transparent, 0.80)
+	t.Focus = ui.Hex(accent).Mix(ui.Transparent, 0.45)
+
+	p := lightPalette
+	p.Panel = ui.Hex(panel)
+	p.Sidebar = ui.Hex(sidebar)
+	p.Selected = ui.Hex(accentSoft)
+	p.Hairline = ui.Hex(text).Mix(ui.Transparent, 0.91)
+	p.AccentSoft = ui.Hex(accentSoft)
+	p.InfoSoft = ui.Hex(sidebar)
+	return t, p
+}

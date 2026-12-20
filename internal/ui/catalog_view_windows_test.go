@@ -101,14 +101,9 @@ func TestCatalogTab_RendersScannedAppsAndSearch(t *testing.T) {
 		t.Fatal("expected selected app details to render")
 	}
 
-	// Switching back to Programs tab keeps existing WinTray view working,
-	// and clicking AddInstalledApps routes directly to Local Apps.
-	if err := tt.Click(m.ProgramsTab); err != nil {
-		t.Fatalf("Click(%q) error = %v", m.ProgramsTab, err)
-	}
-	if w.desktop.pageTab != pagePrograms {
-		t.Fatalf("pageTab = %d, want %d", w.desktop.pageTab, pagePrograms)
-	}
+	// ProgramsTab is now integrated into CatalogTab rather than shown in the sidebar.
+	w.desktop.pageTab = pagePrograms
+	tt.Frame()
 	if err := tt.Click(m.AddInstalledApps); err != nil {
 		t.Fatalf("Click(%q) error = %v", m.AddInstalledApps, err)
 	}

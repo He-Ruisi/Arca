@@ -341,6 +341,34 @@ type Messages struct {
 	CatalogColDate               string
 	CatalogColSource             string
 	CatalogDetailToggle          string
+	WorkbenchToggleLayout         string
+	WorkbenchImportBookmarks      string
+	WorkbenchImportBookmarksTitle string
+	WorkbenchImportBookmarksSearch string
+	WorkbenchImportBookmarksEmpty string
+	WorkbenchImportBookmarksDone   string
+	WorkbenchRefreshIcons          string
+	WorkbenchOpenGroup             string
+	WorkbenchWorkspaceLabel        string
+	WorkbenchAdvanced              string
+	CatalogCheckUpgrades           string
+	CatalogUpgradeTo               string
+	CatalogUpgrading               string
+	CatalogLatestVersion           string
+	CatalogUpgradesFound           string
+	CatalogNoUpgrades              string
+	CatalogUpgradeDone             string
+	SettingsAppearanceTitle        string
+	SettingsThemeLabel             string
+	SettingsRadiusLabel            string
+	RadiusNone                     string
+	RadiusSm                       string
+	RadiusMd                       string
+	RadiusLg                       string
+	SettingsShortcutsTitle         string
+	ShortcutToggleArca             string
+	ShortcutHideWindow             string
+	SettingsAboutTitle             string
 }
 
 var zhCN = Messages{
@@ -643,7 +671,7 @@ var zhCN = Messages{
 	CatalogUnpinTopMost:          "取消置顶",
 	CatalogRunningUninstallTitle: "应用正在运行",
 	CatalogRunningUninstallBody:  "检测到“%s”正在运行，是否先结束进程再继续卸载？",
-	NirSoftTab:                   "极客库",
+	NirSoftTab:                   "NirSoft",
 	NirSoftSearchPlaceholder:     "按中文故障场景搜索（如：看端口、蓝屏、右键卡顿）",
 	NirSoftCategoryAll:           "全部分类",
 	NirSoftCopyDir:               "复制受管目录",
@@ -659,7 +687,7 @@ var zhCN = Messages{
 	NirSoftAVModalTitle:          "杀软误报安全提示",
 	NirSoftAVModalBody:           "“%s”属于密码恢复/系统取证类工具，Windows Defender 或部分杀毒软件可能误报拦截\r\n建议先复制下方受管目录路径添加到排除项后再下载",
 	NirSoftAVContinue:            "继续从官网下载",
-	NirSoftUnavailable:           "NirSoft 极客库尚未初始化",
+	NirSoftUnavailable:           "NirSoft 尚未初始化",
 	NirSoftEmpty:                 "未匹配到相关极客工具",
 	NirSoftSelectHint:            "选择一个工具查看详情与场景标签",
 	NirSoftCount:                 "%d 工具",
@@ -671,6 +699,34 @@ var zhCN = Messages{
 	CatalogColDate:               "日期",
 	CatalogColSource:             "来源",
 	CatalogDetailToggle:          "详情",
+	WorkbenchToggleLayout:         "视图",
+	WorkbenchImportBookmarks:       "书签",
+	WorkbenchImportBookmarksTitle:  "导入浏览器书签为工作区",
+	WorkbenchImportBookmarksSearch: "搜索书签文件夹",
+	WorkbenchImportBookmarksEmpty:  "未检测到 Chrome / Edge 书签文件夹",
+	WorkbenchImportBookmarksDone:   "已导入工作区「%s」（%d 项）",
+	WorkbenchRefreshIcons:          "刷新图标",
+	WorkbenchOpenGroup:             "全部打开",
+	WorkbenchWorkspaceLabel:        "所属工作区",
+	WorkbenchAdvanced:              "高级设置",
+	CatalogCheckUpgrades:           "检查更新",
+	CatalogUpgradeTo:               "更新到 %s",
+	CatalogUpgrading:               "更新中…",
+	CatalogLatestVersion:           "最新",
+	CatalogUpgradesFound:           "发现 %d 个可更新应用",
+	CatalogNoUpgrades:              "所有受管应用均为最新版本",
+	CatalogUpgradeDone:             "已更新 %s",
+	SettingsAppearanceTitle:        "外观与主题",
+	SettingsThemeLabel:             "配色方案",
+	SettingsRadiusLabel:            "圆角程度",
+	RadiusNone:                     "直角",
+	RadiusSm:                       "微圆",
+	RadiusMd:                       "标准",
+	RadiusLg:                       "大圆",
+	SettingsShortcutsTitle:         "全局快捷键",
+	ShortcutToggleArca:             "呼出或隐藏 Arca",
+	ShortcutHideWindow:             "隐藏当前窗口到托盘",
+	SettingsAboutTitle:             "关于 Arca",
 }
 
 var enUS = Messages{
@@ -1001,6 +1057,34 @@ var enUS = Messages{
 	CatalogColDate:               "Date",
 	CatalogColSource:             "Src",
 	CatalogDetailToggle:          "Info",
+	WorkbenchToggleLayout:         "View",
+	WorkbenchImportBookmarks:       "Import",
+	WorkbenchImportBookmarksTitle:  "Import Browser Bookmarks",
+	WorkbenchImportBookmarksSearch: "Search bookmark folders",
+	WorkbenchImportBookmarksEmpty:  "No Chrome / Edge bookmark folders found",
+	WorkbenchImportBookmarksDone:   "Imported workspace %s (%d items)",
+	WorkbenchRefreshIcons:          "Refresh icons",
+	WorkbenchOpenGroup:             "Open all",
+	WorkbenchWorkspaceLabel:        "Workspace",
+	WorkbenchAdvanced:              "Advanced",
+	CatalogCheckUpgrades:           "Check updates",
+	CatalogUpgradeTo:               "Update to %s",
+	CatalogUpgrading:               "Updating…",
+	CatalogLatestVersion:           "Latest",
+	CatalogUpgradesFound:           "%d updates available",
+	CatalogNoUpgrades:              "All apps are up to date",
+	CatalogUpgradeDone:             "Updated %s",
+	SettingsAppearanceTitle:        "Appearance",
+	SettingsThemeLabel:             "Color theme",
+	SettingsRadiusLabel:            "Corner radius",
+	RadiusNone:                     "None",
+	RadiusSm:                       "Small",
+	RadiusMd:                       "Medium",
+	RadiusLg:                       "Large",
+	SettingsShortcutsTitle:         "Global shortcuts",
+	ShortcutToggleArca:             "Toggle Arca window",
+	ShortcutHideWindow:             "Hide active window to tray",
+	SettingsAboutTitle:             "About Arca",
 }
 
 func Resolve(language string) Lang {

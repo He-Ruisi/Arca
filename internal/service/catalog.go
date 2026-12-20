@@ -24,6 +24,7 @@ type CatalogService struct {
 	iconCacheDir  string
 	iconExtractor win32.IconExtractor
 	peInspector   win32.PEInspector
+	winget        win32.WingetClient
 }
 
 // NewCatalogService creates a CatalogService backed by SQLite store and registry scanner.

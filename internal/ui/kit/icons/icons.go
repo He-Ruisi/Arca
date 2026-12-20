@@ -51,4 +51,5 @@ var (
 	Bag           = load("bag")
 	Grid          = load("grid")
 	Sort          = load("sort")
+	Upgrade       = load("upgrade")
 )

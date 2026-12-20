@@ -60,13 +60,18 @@ type catalogRemoveState struct {
 type catalogState struct {
 	initialized    bool
 	loading        bool
-	scanning       bool
-	uninstalling   bool
+	scanning         bool
+	checkingUpgrades bool
+	upgradingID      string
+	uninstalling     bool
+	upgrades         map[string]win32.WingetUpgrade
+	upgradeNotice    string
 	query          string
 	sourceFilter   string
 	categoryFilter string
 	onlyFavorites  bool
 	onlyRunning    bool
+	onlyManaged    bool
 	showHidden     bool
 	sortBy         string
 	apps           []model.MergedApp
@@ -165,6 +170,16 @@ func (w *MainWindow) loadCatalogAsync(autoScanIfEmpty bool) {
 		SortBy:        model.AppSort(cat.sortBy),
 	}
 	onlyRunning := cat.onlyRunning
+	onlyManaged := cat.onlyManaged
+	var managedPaths map[string]bool
+	if onlyManaged {
+		managedPaths = make(map[string]bool, len(w.settings.ManagedApps))
+		for _, entry := range w.settings.ManagedApps {
+			if p := strings.ToLower(strings.TrimSpace(entry.ExePath)); p != "" {
+				managedPaths[p] = true
+			}
+		}
+	}
 	runtimeSvc := w.callbacks.Runtime
 	go func() {
 		ctx := context.Background()
@@ -184,6 +199,15 @@ func (w *MainWindow) loadCatalogAsync(autoScanIfEmpty bool) {
 			var filtered []model.MergedApp
 			for _, app := range apps {
 				if _, ok := runtimeSvc.MatchApp(app.ExePath); ok {
+					filtered = append(filtered, app)
+				}
+			}
+			apps = filtered
+		}
+		if err == nil && onlyManaged {
+			var filtered []model.MergedApp
+			for _, app := range apps {
+				if managedPaths[strings.ToLower(strings.TrimSpace(app.ExePath))] {
 					filtered = append(filtered, app)
 				}
 			}
@@ -252,15 +276,15 @@ func (w *MainWindow) nativeCatalog(c *native.Context, m i18n.Messages) {
 	}
 
 	p, t := kit.Colors(c), c.Theme()
-	// 3-group top toolbar: Left pure-icon filters | Center search | Right 2-group icon actions.
+	// 3-group top toolbar: Left text source filter + icon category/sort | Center search | Right 2-group icon actions.
 	native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Wrap().Children(func() {
-		// Left group: pure-icon source segmented + icon category/sort selects
+		// Left group: concise text source segmented + icon category/sort selects
 		native.Row(c).Gap(6).Shrink(0).AlignItems(native.Center).Children(func() {
-			if catalogIconSegmented(c, &cat.sourceFilter, []kit.SelectOption{
-				{Value: "all", Label: m.CatalogSourceAll, Icon: icons.List},
-				{Value: "registry", Label: m.CatalogSourceRegistry, Icon: icons.WindowFrame},
-				{Value: "portable", Label: m.CatalogSourcePortable, Icon: icons.FolderOpen},
-				{Value: "uwp", Label: m.CatalogSourceUWP, Icon: icons.Bag},
+			if catalogTextSegmented(c, &cat.sourceFilter, []kit.SelectOption{
+				{Value: "all", Label: m.CatalogSourceAll},
+				{Value: "registry", Label: m.CatalogSourceRegistry},
+				{Value: "portable", Label: m.CatalogSourcePortable},
+				{Value: "uwp", Label: m.CatalogSourceUWP},
 			}, m.CatalogTab) {
 				w.loadCatalogAsync(false)
 			}
@@ -303,6 +327,10 @@ func (w *MainWindow) nativeCatalog(c *native.Context, m i18n.Messages) {
 						w.loadCatalogAsync(false)
 					}
 				}
+				if catalogToolbarIconToggle(c, icons.Stopwatch, m.ProgramsTab, cat.onlyManaged, t.Accent).Clicked() {
+					cat.onlyManaged = !cat.onlyManaged
+					w.loadCatalogAsync(false)
+				}
 				if catalogToolbarIconToggle(c, icons.Eye, m.CatalogShowHidden, cat.showHidden, t.Text).Clicked() {
 					cat.showHidden = !cat.showHidden
 					w.loadCatalogAsync(false)
@@ -338,6 +366,25 @@ func (w *MainWindow) nativeCatalog(c *native.Context, m i18n.Messages) {
 				}).Clicked() {
 					w.scanCatalogAsync()
 				}
+				upgBtn := native.ButtonBase(c).Size(kit.ControlHeight, kit.ControlHeight).Radius(kit.ItemRadius).
+					Justify(native.Center).AlignItems(native.Center).TextColor(t.Text).
+					Label(m.CatalogCheckUpgrades).Tooltip(m.CatalogCheckUpgrades)
+				if cat.checkingUpgrades {
+					upgBtn.Disabled(true)
+				} else if upgBtn.Pressed() {
+					upgBtn.Background(t.SurfacePressed)
+				} else if upgBtn.Hovered() {
+					upgBtn.Background(t.SurfaceHover)
+				}
+				if upgBtn.Children(func() {
+					if cat.checkingUpgrades {
+						kit.Loader(c)
+					} else {
+						native.Icon(c, icons.Upgrade).Size(16, 16)
+					}
+				}).Clicked() {
+					w.checkCatalogUpgradesAsync()
+				}
 				if catalogToolbarIconToggle(c, icons.PanelRight, m.CatalogDetailToggle, cat.detailOpen, t.Text).Clicked() {
 					cat.detailOpen = !cat.detailOpen
 				}
@@ -345,22 +392,13 @@ func (w *MainWindow) nativeCatalog(c *native.Context, m i18n.Messages) {
 		})
 	})
 
-	// Subtle stats line beneath toolbar (count + total size).
-	if len(cat.apps) > 0 {
-		var totalKB int64
-		for _, a := range cat.apps {
-			totalKB += a.EstimatedSizeKB
-		}
-		stats := fmt.Sprintf(m.CatalogCount, len(cat.apps))
-		if totalKB > 0 {
-			stats += " · " + formatSizeKB(totalKB)
-		}
-		kit.Caption(c, stats)
-	}
-
 	if cat.statusError != "" {
 		native.Row(c).FillWidth().Padding(8, 12).Radius(kit.ControlRadius).Background(p.DangerSoft).Children(func() {
 			kit.Help(c, cat.statusError).TextColor(t.Danger)
+		})
+	} else if cat.upgradeNotice != "" {
+		native.Row(c).FillWidth().Padding(8, 12).Radius(kit.ControlRadius).Background(p.SuccessSoft).Children(func() {
+			kit.Help(c, cat.upgradeNotice).TextColor(t.Success)
 		})
 	}
 
@@ -377,7 +415,7 @@ func (w *MainWindow) nativeCatalog(c *native.Context, m i18n.Messages) {
 	})
 }
 
-func catalogIconSegmented(c *native.Context, selected *string, options []kit.SelectOption, label string) bool {
+func catalogTextSegmented(c *native.Context, selected *string, options []kit.SelectOption, label string) bool {
 	t, p := c.Theme(), kit.Colors(c)
 	index := 0
 	for i, option := range options {
@@ -390,7 +428,7 @@ func catalogIconSegmented(c *native.Context, selected *string, options []kit.Sel
 	seg.Track.Padding(3).Gap(2).Radius(kit.ControlRadius).Background(t.Surface).Label(label).
 		Children(func() {
 			for i, option := range options {
-				item := seg.Segment(i).Size(28, 26).Radius(kit.ItemRadius).
+				item := seg.Segment(i).Height(26).Padding(0, 8).Radius(kit.ItemRadius).
 					Justify(native.Center).AlignItems(native.Center).Label(option.Label).Tooltip(option.Label)
 				if i == index {
 					item.Background(p.Panel).TextColor(t.Text)
@@ -403,8 +441,9 @@ func catalogIconSegmented(c *native.Context, selected *string, options []kit.Sel
 					item.TextColor(t.TextMuted)
 				}
 				item.Children(func() {
-					if option.Icon != nil {
-						native.Icon(c, option.Icon).Size(15, 15)
+					lbl := native.Text(c, option.Label).FontSize(kit.CaptionSize(c)).SingleLine()
+					if i == index {
+						lbl.FontWeight(600)
 					}
 				})
 			}
@@ -414,6 +453,56 @@ func catalogIconSegmented(c *native.Context, selected *string, options []kit.Sel
 		return true
 	}
 	return false
+}
+
+func catalogFallbackIcon(c *native.Context, name string, size float32) {
+	type swatch struct{ bg, fg string }
+	lightPalette := []swatch{
+		{bg: "#e0ecff", fg: "#1d4ed8"},
+		{bg: "#dcfce7", fg: "#15803d"},
+		{bg: "#f3e8ff", fg: "#7e22ce"},
+		{bg: "#ffedd5", fg: "#c2410c"},
+		{bg: "#cffafe", fg: "#0e7490"},
+		{bg: "#fce7f3", fg: "#be185d"},
+	}
+	darkPalette := []swatch{
+		{bg: "#1e3a5f", fg: "#93c5fd"},
+		{bg: "#14532d", fg: "#86efac"},
+		{bg: "#3b1d5e", fg: "#d8b4fe"},
+		{bg: "#5c2d16", fg: "#fdba74"},
+		{bg: "#164e63", fg: "#67e8f9"},
+		{bg: "#5b1d3a", fg: "#f9a8d4"},
+	}
+	trimmed := strings.TrimSpace(name)
+	initial := "?"
+	if trimmed != "" {
+		r := []rune(trimmed)[0]
+		if r >= 'a' && r <= 'z' {
+			r -= 'a' - 'A'
+		}
+		initial = string(r)
+	}
+	var sum int
+	for i := 0; i < len(trimmed); i++ {
+		sum += int(trimmed[i])
+	}
+	palette := lightPalette
+	if c.Theme().Dark {
+		palette = darkPalette
+	}
+	sw := palette[sum%len(palette)]
+	fontSize := size * 0.48
+	if fontSize < 10 {
+		fontSize = 10
+	}
+	radius := kit.ItemRadius
+	if size >= 36 {
+		radius = kit.ControlRadius
+	}
+	native.Box(c).Size(size, size).Radius(radius).Background(native.Hex(sw.bg)).
+		Justify(native.Center).AlignItems(native.Center).Shrink(0).Children(func() {
+		native.Text(c, initial).FontSize(fontSize).FontWeight(600).TextColor(native.Hex(sw.fg)).SingleLine()
+	})
 }
 
 func catalogIconSelect(c *native.Context, selected *string, options []kit.SelectOption, icon *native.SVG, label string, active bool) bool {
@@ -575,14 +664,15 @@ func (w *MainWindow) nativeCatalogList(c *native.Context, m i18n.Messages, detai
 			return
 		}
 
-		// Fixed sortable column header row with draggable dividers between every adjacent column.
+		// Fixed sortable column header row with flexible Name column and aligned numeric columns.
+		const quickActionW float32 = 28
 		native.Row(c).FillWidth().Shrink(0).Padding(8, 10+programScrollbarGutter, 8, 10).Gap(10).
 			BorderWidth(0, 0, 1, 0).BorderColor(p.Hairline).AlignItems(native.Center).Children(func() {
 			nameHeader := m.CatalogSortName
 			if cat.sortBy == string(model.SortByName) {
 				nameHeader += " ^"
 			}
-			nameBtn := native.ButtonBase(c).Width(nameW).Shrink(0).Justify(native.Start).
+			nameBtn := native.ButtonBase(c).Grow(1).Shrink(1).MinWidth(160).Justify(native.Start).
 				AlignItems(native.Center).Label(m.CatalogSortName)
 			if nameBtn.Children(func() {
 				kit.Caption(c, nameHeader).FontWeight(600).SingleLine()
@@ -590,7 +680,6 @@ func (w *MainWindow) nativeCatalogList(c *native.Context, m i18n.Messages, detai
 				cat.sortBy = string(model.SortByName)
 				w.loadCatalogAsync(false)
 			}
-			catalogColDivider(c, &cat.nameColWidth, 120, maxNameW, m.ResizePanels)
 
 			kit.Caption(c, m.CatalogVersion).Width(verW).Shrink(0).FontWeight(600).SingleLine()
 			catalogColDivider(c, &cat.verColWidth, 56, maxVerW, m.ResizePanels)
@@ -617,10 +706,12 @@ func (w *MainWindow) nativeCatalogList(c *native.Context, m i18n.Messages, detai
 				catalogColDivider(c, &cat.sizeColWidth, 56, maxSizeW, m.ResizePanels)
 				kit.Caption(c, m.CatalogColDate).Width(dateW).Shrink(0).FontWeight(600).SingleLine()
 				catalogColDivider(c, &cat.dateColWidth, 64, maxDateW, m.ResizePanels)
-				kit.Caption(c, m.CatalogColSource).Grow(1).Shrink(1).MinWidth(44).FontWeight(600).SingleLine().TextAlign(native.End)
+				kit.Caption(c, m.CatalogColSource).Width(48).Shrink(0).FontWeight(600).SingleLine().TextAlign(native.End)
 			}
+			native.Box(c).Width(quickActionW).Shrink(0)
 		})
 
+		_ = nameW
 		prevSelected := cat.selected
 		listTheme := *theme
 		listTheme.Accent, listTheme.AccentText = p.Selected, theme.Text
@@ -633,12 +724,13 @@ func (w *MainWindow) nativeCatalogList(c *native.Context, m i18n.Messages, detai
 			if index%2 == 1 && index != cat.selected {
 				row.Background(theme.Surface.Mix(theme.Background, 0.55))
 			}
+			showQuickLaunch := (row.Hovered() || index == cat.selected) && w.callbacks.Launcher != nil && app.ExePath != ""
 			row.Children(func() {
-				native.Row(c).Width(nameW).Shrink(0).Gap(8).AlignItems(native.Center).Children(func() {
+				native.Row(c).Grow(1).Shrink(1).MinWidth(160).Gap(8).AlignItems(native.Center).Children(func() {
 					if bmp := w.catalogIcon(app.IconCacheFile); bmp != nil {
 						native.Image(c, bmp).Size(20, 20).Shrink(0)
 					} else {
-						native.Icon(c, icons.WindowFrame).Size(20, 20).Shrink(0).TextColor(theme.TextMuted)
+						catalogFallbackIcon(c, app.DisplayName, 20)
 					}
 					name := native.Text(c, app.DisplayName).SingleLine().Ellipsis("…").Tooltip(app.DisplayName).Shrink(1).MinWidth(0)
 					if app.IsHidden {
@@ -657,7 +749,12 @@ func (w *MainWindow) nativeCatalogList(c *native.Context, m i18n.Messages, detai
 				if ver == "" {
 					ver = "—"
 				}
-				kit.Caption(c, ver).Width(verW).Shrink(0).SingleLine().Ellipsis("…").Tooltip(ver)
+				if up, hasUp := cat.upgrades[app.AppID]; hasUp && up.Available != "" {
+					verLabel := ver + " → " + up.Available
+					kit.Caption(c, verLabel).Width(verW).Shrink(0).SingleLine().Ellipsis("…").TextColor(theme.Success).Tooltip(verLabel)
+				} else {
+					kit.Caption(c, ver).Width(verW).Shrink(0).SingleLine().Ellipsis("…").Tooltip(ver)
+				}
 				if !compact {
 					pub := app.Publisher
 					if pub == "" {
@@ -673,8 +770,25 @@ func (w *MainWindow) nativeCatalogList(c *native.Context, m i18n.Messages, detai
 				if !compact {
 					kit.Caption(c, formatInstallDate(app.InstallDate)).Width(dateW).Shrink(0).SingleLine()
 					srcLabel, _ := catalogSourceBadge(m, app.SourceType)
-					kit.Caption(c, srcLabel).Grow(1).Shrink(1).MinWidth(44).SingleLine().TextAlign(native.End)
+					kit.Caption(c, srcLabel).Width(48).Shrink(0).SingleLine().TextAlign(native.End)
 				}
+				native.Box(c).Width(quickActionW).Height(24).Shrink(0).Justify(native.Center).AlignItems(native.Center).Children(func() {
+					if showQuickLaunch {
+						playBtn := native.ButtonBase(c).Size(24, 24).Radius(kit.ItemRadius).
+							Justify(native.Center).AlignItems(native.Center).
+							TextColor(theme.TextMuted).Label(m.CatalogLaunch + " " + app.DisplayName).Tooltip(m.CatalogLaunch)
+						if playBtn.Pressed() {
+							playBtn.Background(theme.SurfacePressed).TextColor(theme.Text)
+						} else if playBtn.Hovered() {
+							playBtn.Background(theme.SurfaceHover).TextColor(theme.Text)
+						}
+						if playBtn.Children(func() {
+							native.Icon(c, icons.Play).Size(13, 13)
+						}).Clicked() {
+							w.launchCatalogApp(app, false)
+						}
+					}
+				})
 			})
 		}).Grow(1).MinHeight(0).Padding(0, programScrollbarGutter, 0, 0).Gap(1).Label(m.CatalogTab)
 		c.SetTheme(theme)
@@ -708,7 +822,7 @@ func (w *MainWindow) nativeCatalogDetail(c *native.Context, m i18n.Messages) {
 				if bmp := w.catalogIcon(app.IconCacheFile); bmp != nil {
 					native.Image(c, bmp).Size(40, 40).Shrink(0)
 				} else {
-					native.Icon(c, icons.WindowFrame).Size(40, 40).Shrink(0).TextColor(t.TextMuted)
+					catalogFallbackIcon(c, app.DisplayName, 40)
 				}
 				native.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
 					native.Text(c, app.DisplayName).FontSize(15).FontWeight(600).SingleLine().Ellipsis("…").Tooltip(app.DisplayName)
@@ -721,26 +835,63 @@ func (w *MainWindow) nativeCatalogDetail(c *native.Context, m i18n.Messages) {
 				}
 			})
 
-			if app.DisplayDescription != "" {
-				kit.Caption(c, app.DisplayDescription)
+			trimmedDesc := strings.TrimSpace(app.DisplayDescription)
+			trimmedName := strings.TrimSpace(app.DisplayName)
+			if trimmedDesc != "" && !strings.EqualFold(trimmedDesc, trimmedName) && !strings.HasPrefix(strings.ToLower(trimmedName), strings.ToLower(trimmedDesc)) {
+				kit.Caption(c, trimmedDesc)
 			}
 
-			// Primary Action: Launch (full width)
+			// Available winget upgrade CTA (when detected)
+			up, hasUpgrade := cat.upgrades[app.AppID]
+			if hasUpgrade && up.Available != "" {
+				isUpgrading := cat.upgradingID == up.ID
+				upLabel := fmt.Sprintf(m.CatalogUpgradeTo, up.Available)
+				if isUpgrading {
+					upLabel = m.CatalogUpgrading
+				}
+				if kit.PrimaryButton(c, upLabel, icons.Upgrade, isUpgrading).FillWidth().
+					Disabled(cat.upgradingID != "").Clicked() {
+					w.upgradeCatalogApp(app, up)
+				}
+			}
+
+			// Primary Action Row: Launch (flex) + Run as Admin + Open Location
 			canLaunch := w.callbacks.Launcher != nil && app.ExePath != ""
-			if kit.PrimaryButton(c, m.CatalogLaunch, icons.Play, false).FillWidth().Disabled(!canLaunch).Clicked() {
-				w.launchCatalogApp(app, false)
-			}
-
-			// Secondary Row: Uninstall/Remove (flex) + Open Location (icon button)
 			locTarget := app.ExePath
 			if locTarget == "" || app.SourceType == "uwp" {
 				locTarget = app.InstallLocation
 			}
 			canOpenLoc := locTarget != "" && (w.callbacks.Launcher != nil || w.callbacks.OnOpenProgramLocation != nil)
 			native.Row(c).FillWidth().Gap(8).AlignItems(native.Center).Children(func() {
+				if hasUpgrade && up.Available != "" {
+					if kit.Button(c, m.CatalogLaunch, icons.Play, false).Grow(1).Disabled(!canLaunch).Clicked() {
+						w.launchCatalogApp(app, false)
+					}
+				} else {
+					if kit.PrimaryButton(c, m.CatalogLaunch, icons.Play, false).Grow(1).Disabled(!canLaunch).Clicked() {
+						w.launchCatalogApp(app, false)
+					}
+				}
+				if kit.Button(c, "", icons.Shield, false).Size(kit.ControlHeight, kit.ControlHeight).Padding(0).
+					Label(m.CatalogRunAsAdmin).Tooltip(m.CatalogRunAsAdmin).Disabled(!canLaunch || app.SourceType == "uwp").Clicked() {
+					w.launchCatalogApp(app, true)
+				}
+				if kit.Button(c, "", icons.FolderOpen, false).Size(kit.ControlHeight, kit.ControlHeight).Padding(0).
+					Label(m.CatalogOpenLocation).Tooltip(m.CatalogOpenLocation).Disabled(!canOpenLoc).Clicked() {
+					w.openCatalogLocation(app, locTarget)
+				}
+			})
+
+			// Secondary Row: Exit | Uninstall/Remove | Force Remove
+			native.Row(c).FillWidth().Gap(6).AlignItems(native.Center).Children(func() {
+				canExit := w.callbacks.Runtime != nil && runningWin
+				if kit.Button(c, m.ExitApp, icons.Stop, false).Grow(1).Padding(0, 6).Gap(4).
+					Tooltip(m.ExitApp).Disabled(!canExit).Clicked() {
+					w.closeCatalogApp(app)
+				}
 				if w.callbacks.Uninstaller != nil {
 					if app.SourceType == "portable" {
-						if kit.QuietDangerButton(c, m.CatalogRemovePortable, icons.TrashBin, false).Grow(1).Clicked() {
+						if kit.QuietDangerButton(c, m.CatalogRemovePortable, icons.TrashBin, false).Grow(1).Padding(0, 6).Gap(4).Border(1, t.Border).Clicked() {
 							w.openCatalogRemoveModal(app, true)
 						}
 					} else {
@@ -749,27 +900,39 @@ func (w *MainWindow) nativeCatalogDetail(c *native.Context, m i18n.Messages) {
 						if cat.uninstalling {
 							unLabel = m.CatalogUninstalling
 						}
-						if kit.QuietDangerButton(c, unLabel, icons.TrashBin, cat.uninstalling).Grow(1).Disabled(!canUninstall || cat.uninstalling).Clicked() {
+						if kit.QuietDangerButton(c, unLabel, icons.TrashBin, cat.uninstalling).Grow(1).Padding(0, 6).Gap(4).Border(1, t.Border).Disabled(!canUninstall || cat.uninstalling).Clicked() {
 							w.startCatalogUninstall(app)
+						}
+						if kit.QuietDangerButton(c, m.CatalogForceRemove, icons.TrashBin, cat.uninstalling).Grow(1).Padding(0, 6).Gap(4).Border(1, t.Border).Disabled(cat.uninstalling).Clicked() {
+							w.openCatalogRemoveModal(app, false)
 						}
 					}
 				}
-				if kit.Button(c, "", icons.FolderOpen, false).Size(kit.ControlHeight, kit.ControlHeight).Padding(0).
-					Label(m.CatalogOpenLocation).Tooltip(m.CatalogOpenLocation).Disabled(!canOpenLoc).Clicked() {
-					w.openCatalogLocation(app, locTarget)
-				}
 			})
 
-			// Grouped icon-only action strip (Launch/Window | Mark/Edit | System/Links | Danger).
-			divider := func() {
-				native.Box(c).Width(1).Height(16).Background(kit.Colors(c).Hairline).Margin(0, 2).Shrink(0)
-			}
-			native.Row(c).FillWidth().Gap(2).Wrap().AlignItems(native.Center).Children(func() {
-				// Group 1: Launch / Window control
-				if catalogDrawerIconBtn(c, icons.Shield, m.CatalogRunAsAdmin, false, t.Text, !canLaunch || app.SourceType == "uwp").Clicked() {
-					w.launchCatalogApp(app, true)
+			// Converged single-row action strip: Favorite, Hide, Send to Workbench, running controls, and low-frequency menu.
+			native.Row(c).FillWidth().Gap(2).AlignItems(native.Center).Children(func() {
+				favTip := m.CatalogFavorite
+				if app.IsFavorite {
+					favTip = m.CatalogUnfavorite
+				}
+				if catalogDrawerIconBtn(c, icons.Star, favTip, app.IsFavorite, t.Warning, false).Clicked() {
+					w.toggleCatalogFavorite(app)
+				}
+				hideTip := m.CatalogHide
+				if app.IsHidden {
+					hideTip = m.CatalogUnhide
+				}
+				if catalogDrawerIconBtn(c, icons.Eye, hideTip, app.IsHidden, t.Text, false).Clicked() {
+					w.toggleCatalogHidden(app)
+				}
+				if w.callbacks.Workbench != nil && app.ExePath != "" {
+					if catalogDrawerIconBtn(c, icons.Rocket, m.WorkbenchSendToWorkbench, false, t.Text, false).Clicked() {
+						w.sendCatalogAppToWorkbench(app)
+					}
 				}
 				if runningWin && w.callbacks.Runtime != nil {
+					native.Box(c).Width(1).Height(16).Background(kit.Colors(c).Hairline).Margin(0, 2).Shrink(0)
 					if catalogDrawerIconBtn(c, icons.Minimize, m.CatalogHideToTray, false, t.Success, false).Clicked() {
 						w.hideRunningAppToTray(rwInfo)
 					}
@@ -781,49 +944,29 @@ func (w *MainWindow) nativeCatalogDetail(c *native.Context, m i18n.Messages) {
 						w.toggleRunningAppTopMost(rwInfo.HWND)
 					}
 				}
-				divider()
-				// Group 2: Bookmark / Edit / Visibility
-				favTip := m.CatalogFavorite
-				if app.IsFavorite {
-					favTip = m.CatalogUnfavorite
+				native.Spacer(c)
+				moreBtn := native.ButtonBase(c).Height(28).Padding(0, 8).Radius(kit.ItemRadius).Gap(4).
+					Justify(native.Center).AlignItems(native.Center).TextColor(t.TextMuted).
+					Label(m.MoreSettings).Tooltip(m.MoreSettings)
+				if moreBtn.Pressed() {
+					moreBtn.Background(t.SurfacePressed).TextColor(t.Text)
+				} else if moreBtn.Hovered() {
+					moreBtn.Background(t.SurfaceHover).TextColor(t.Text)
 				}
-				if catalogDrawerIconBtn(c, icons.Star, favTip, app.IsFavorite, t.Warning, false).Clicked() {
-					w.toggleCatalogFavorite(app)
-				}
-				if catalogDrawerIconBtn(c, icons.Pen, m.CatalogEdit, false, t.Text, false).Clicked() {
-					w.openCatalogEditModal(app)
-				}
-				hideTip := m.CatalogHide
-				if app.IsHidden {
-					hideTip = m.CatalogUnhide
-				}
-				if catalogDrawerIconBtn(c, icons.Eye, hideTip, app.IsHidden, t.Text, false).Clicked() {
-					w.toggleCatalogHidden(app)
-				}
-				divider()
-				// Group 3: Registry / Managed list / Workbench
-				if catalogDrawerIconBtn(c, icons.Settings, m.CatalogOpenRegistry, false, t.Text, w.callbacks.Launcher == nil || app.RegistryKeyPath == "").Clicked() {
-					w.openCatalogRegistry(app)
-				}
-				managedTip := m.CatalogAddToManaged
-				if inManaged {
-					managedTip = m.CatalogAddedToManaged
-				}
-				if catalogDrawerIconBtn(c, icons.Add, managedTip, inManaged, t.Success, inManaged || app.ExePath == "").Clicked() {
-					w.addCatalogAppToManaged(app)
-				}
-				if w.callbacks.Workbench != nil && app.ExePath != "" {
-					if catalogDrawerIconBtn(c, icons.Rocket, m.WorkbenchSendToWorkbench, false, t.Text, false).Clicked() {
-						w.sendCatalogAppToWorkbench(app)
+				moreBtn.Children(func() {
+					native.Text(c, "⋯").FontSize(14).FontWeight(600).SingleLine()
+				}).Menu(func(menu *native.Menu) {
+					if menu.Item(m.CatalogOpenRegistry).Disabled(w.callbacks.Launcher == nil || app.RegistryKeyPath == "").Chosen() {
+						w.openCatalogRegistry(app)
 					}
-				}
-				if w.callbacks.Uninstaller != nil && app.SourceType != "portable" {
-					divider()
-					// Group 4: Destructive
-					if catalogDrawerIconBtn(c, icons.TrashBin, m.CatalogForceRemove, false, t.Danger, cat.uninstalling).TextColor(t.Danger).Clicked() {
-						w.openCatalogRemoveModal(app, false)
+					managedTip := m.CatalogAddToManaged
+					if inManaged {
+						managedTip = m.CatalogAddedToManaged
 					}
-				}
+					if menu.Item(managedTip).Disabled(inManaged || app.ExePath == "").Chosen() {
+						w.addCatalogAppToManaged(app)
+					}
+				})
 			})
 
 			// Reset drawer subtab when switching apps.
@@ -840,9 +983,13 @@ func (w *MainWindow) nativeCatalogDetail(c *native.Context, m i18n.Messages) {
 			managedIdx := w.findManagedAppIndex(app.ExePath)
 			switch cat.detailTab {
 			case 0:
-				native.Column(c).FillWidth().Gap(8).Children(func() {
+				// Basic Info card (reference visual rhythm for all three tabs)
+				kit.Panel(c, func() {
 					if app.Version != "" {
 						catalogMetaRow(c, m.CatalogVersion, app.Version, true)
+					}
+					if hasUpgrade && up.Available != "" {
+						catalogMetaRow(c, m.CatalogLatestVersion, up.Available, true)
 					}
 					if app.EstimatedSizeKB > 0 {
 						catalogMetaRow(c, m.CatalogSize, formatSizeKB(app.EstimatedSizeKB), true)
@@ -861,74 +1008,162 @@ func (w *MainWindow) nativeCatalogDetail(c *native.Context, m i18n.Messages) {
 					if app.LaunchCount > 0 {
 						catalogMetaRow(c, m.CatalogLaunchCount, strconv.Itoa(app.LaunchCount), true)
 					}
-					if app.ExePath != "" {
-						kit.Stack(c, m.CatalogExePath, "", func() { kit.Mono(c, app.ExePath).Selectable() })
-					}
-					if app.InstallLocation != "" && !strings.EqualFold(app.InstallLocation, app.ExePath) {
-						kit.Stack(c, m.CatalogInstallLocation, "", func() { kit.Mono(c, app.InstallLocation).Selectable() })
-					}
-					if app.RegistryKeyPath != "" {
-						kit.Stack(c, m.CatalogRegistryPath, "", func() { kit.Mono(c, app.RegistryKeyPath).Selectable() })
-					}
-					if app.UninstallString != "" {
-						kit.Stack(c, m.CatalogUninstallCmd, "", func() { kit.Mono(c, app.UninstallString).Selectable() })
-					}
 				})
 			case 1:
 				if managedIdx < 0 {
-					native.Column(c).FillWidth().Padding(16, 8).Gap(10).AlignItems(native.Center).Children(func() {
-						kit.Help(c, m.CatalogAddToManaged).TextAlign(native.Center)
-						if kit.PrimaryButton(c, m.CatalogAddToManaged, icons.Add, false).Disabled(app.ExePath == "").Clicked() {
-							w.addCatalogAppToManaged(app)
-						}
+					kit.Panel(c, func() {
+						native.Row(c).FillWidth().Padding(12, kit.RowPadX).Gap(10).AlignItems(native.Center).Children(func() {
+							kit.Caption(c, m.CatalogAddToManaged).Grow(1).Shrink(1).MinWidth(0)
+							if kit.Button(c, m.AddProgram, icons.Add, false).Shrink(0).Disabled(app.ExePath == "").Clicked() {
+								w.addCatalogAppToManaged(app)
+							}
+						})
 					})
 				} else {
 					entry := &w.settings.ManagedApps[managedIdx]
-					native.Column(c).Key("cat-sched-"+entry.ID).FillWidth().Gap(kit.GroupGap).Children(func() {
-						kit.Group(c, icons.Rocket, m.LaunchBehavior, "", func() {
-							w.nativeStartMode(c, m, entry)
+					mode := startModeOf(*entry)
+					current := strconv.Itoa(int(mode))
+					choices := []kit.SelectOption{
+						{Value: "0", Label: m.ManagedLaunchOnly},
+						{Value: "1", Label: m.ManagedAutoHide},
+						{Value: "2", Label: m.ManagedLaunchHidden},
+						{Value: "3", Label: m.ManagedTaskLaunch},
+					}
+					if shouldDefaultLaunchHidden(entry.ExePath) {
+						choices = []kit.SelectOption{choices[0], choices[2]}
+					}
+					plan := &entry.Schedule
+					native.Column(c).Key("cat-sched-"+entry.ID).FillWidth().Gap(10).Children(func() {
+						// Card 1: Launch behavior (compact panel style)
+						kit.Panel(c, func() {
+							native.Row(c).FillWidth().Padding(10, kit.RowPadX).Gap(10).AlignItems(native.Center).Children(func() {
+								kit.Caption(c, m.ManagedModeLabel).Shrink(0)
+								native.Spacer(c)
+								changed, trigger := kit.Select(c, &current, choices)
+								trigger.Label(m.ManagedModeLabel).Width(128).Shrink(0)
+								if changed {
+									choice, _ := strconv.Atoi(current)
+									startMode(choice).applyTo(entry)
+									w.save()
+								}
+							})
+							if mode == startNormal {
+								native.Column(c).FillWidth().Padding(8, kit.RowPadX).Children(func() {
+									kit.Caption(c, m.ManagedLaunchOnlyHint).FillWidth()
+								})
+							}
+							if mode == startToTray && !config.WaitForLoginBeforeTray(*entry) {
+								catalogCompactNumberRow(c, m.ManagedCloseDelay, m.ManagedCloseDelayHint, func(h *native.Handle) {
+									w.nativeNumber(c, &entry.TrayBehavior.CloseDelaySeconds, 0, 600, m.ManagedCloseDelay, h)
+								})
+							}
+							if config.IsWeChatExecutable(entry.ExePath) {
+								if catalogCompactToggle(c, &entry.WeChatAutoLogin, m.ManagedWeChatAutoLogin, m.ManagedWeChatAutoLoginHint).Disabled(mode == startHidden).Changed() {
+									w.save()
+								}
+							}
+							if config.IsQQExecutable(entry.ExePath) {
+								if catalogCompactToggle(c, &entry.QQWaitForLogin, m.ManagedQQWaitForLogin, m.ManagedQQWaitForLoginHint).Disabled(mode != startToTray).Changed() {
+									w.save()
+								}
+							}
 						})
-						w.nativeSchedule(c, m, entry)
+
+						// Card 2: Schedule & frequency (compact panel style)
+						kit.Panel(c, func() {
+							if catalogCompactToggle(c, &plan.Enabled, m.ManagedSchedule, "").Changed() {
+								w.save()
+							}
+							if plan.Enabled {
+								catalogCompactNumberRow(c, m.ManagedScheduleStart, m.ManagedScheduleRangeHint, func(h *native.Handle) {
+									w.nativeNumber(c, &plan.StartDelayMinutes, 0, 1440, m.ManagedScheduleStart, h)
+								})
+								catalogCompactNumberRow(c, m.ManagedScheduleExit, m.ManagedScheduleRangeHint, func(h *native.Handle) {
+									w.nativeNumber(c, &plan.AutoExitMinutes, 0, 1440, m.ManagedScheduleExit, h)
+								})
+							}
+							freqTip := m.ManagedFrequencyHint
+							if !plan.Enabled {
+								freqTip = m.ScheduleRequired
+							}
+							if catalogCompactToggle(c, &plan.FrequencyEnabled, m.ManagedFrequency, freqTip).Disabled(!plan.Enabled).Changed() {
+								w.save()
+							}
+							if plan.Enabled && plan.FrequencyEnabled {
+								catalogCompactNumberRow(c, m.FrequencyDaysLabel, m.ManagedFrequencyHint, func(h *native.Handle) {
+									w.nativeNumber(c, &plan.FrequencyDays, 1, 365, m.FrequencyDaysLabel, h)
+								})
+								catalogCompactNumberRow(c, m.FrequencyRunsLabel, m.ManagedFrequencyHint, func(h *native.Handle) {
+									w.nativeNumber(c, &plan.FrequencyRuns, 1, 1000, m.FrequencyRunsLabel, h)
+								})
+							}
+						})
 					})
 				}
 			case 2:
-				if managedIdx < 0 {
-					native.Column(c).FillWidth().Padding(16, 8).Gap(10).AlignItems(native.Center).Children(func() {
-						kit.Help(c, m.CatalogAddToManaged).TextAlign(native.Center)
-						if kit.PrimaryButton(c, m.CatalogAddToManaged, icons.Add, false).Disabled(app.ExePath == "").Clicked() {
-							w.addCatalogAppToManaged(app)
-						}
-					})
-				} else {
-					entry := &w.settings.ManagedApps[managedIdx]
-					native.Column(c).Key("cat-info-"+entry.ID).FillWidth().Gap(8).Children(func() {
+				native.Column(c).FillWidth().Gap(10).Children(func() {
+					// Card 1: Paths & Commands (always visible, compact meta rows)
+					hasInstallLoc := app.InstallLocation != "" && !strings.EqualFold(app.InstallLocation, app.ExePath)
+					if app.ExePath != "" || hasInstallLoc || app.RegistryKeyPath != "" || app.UninstallString != "" {
 						kit.Panel(c, func() {
-							nativeInputField(c, m.ProgramName, "", true, func(handle *native.Handle) { w.nativeProgramName(c, m, entry, handle) })
-							nativeInputField(c, m.ManagedAppArgs, m.ManagedArgsHint, true, func(handle *native.Handle) {
-								input := kit.TextInput(c, &entry.Args).FillWidth().Placeholder(m.ManagedArgsPlaceholder).Label(m.ManagedAppArgs).Bind(handle)
-								if input.Changed() {
-									w.desktop.argsDirty = true
-								}
-								if input.Submitted() {
-									w.commitNativeEdits()
-								} else if !input.Focused() && w.desktop.argsDirty {
-									w.desktop.frameBlurCommits = append(w.desktop.frameBlurCommits, w.commitNativeEdits)
-								}
-							})
-							nativeInputField(c, m.ManagedWorkingDirectory, m.ManagedWorkingDirectoryHint, true, func(handle *native.Handle) {
-								input := kit.TextInput(c, &entry.WorkingDirectory).FillWidth().Label(m.ManagedWorkingDirectory).Bind(handle)
-								if input.Changed() {
-									w.desktop.workingDirectoryDirty = true
-								}
-								if input.Submitted() {
-									w.commitNativeEdits()
-								} else if !input.Focused() && w.desktop.workingDirectoryDirty {
-									w.desktop.frameBlurCommits = append(w.desktop.frameBlurCommits, w.commitNativeEdits)
+							if app.ExePath != "" {
+								catalogCompactPathRow(c, m.CatalogExePath, app.ExePath)
+							}
+							if hasInstallLoc {
+								catalogCompactPathRow(c, m.CatalogInstallLocation, app.InstallLocation)
+							}
+							if app.RegistryKeyPath != "" {
+								catalogCompactPathRow(c, m.CatalogRegistryPath, app.RegistryKeyPath)
+							}
+							if app.UninstallString != "" {
+								catalogCompactPathRow(c, m.CatalogUninstallCmd, app.UninstallString)
+							}
+						})
+					}
+
+					// Card 2: Managed entry configuration (compact panel style)
+					if managedIdx < 0 {
+						kit.Panel(c, func() {
+							native.Row(c).FillWidth().Padding(10, kit.RowPadX).Gap(10).AlignItems(native.Center).Children(func() {
+								kit.Caption(c, m.CatalogAddToManaged).Grow(1).Shrink(1).MinWidth(0)
+								if kit.Button(c, m.AddProgram, icons.Add, false).Shrink(0).Disabled(app.ExePath == "").Clicked() {
+									w.addCatalogAppToManaged(app)
 								}
 							})
 						})
-					})
-				}
+					} else {
+						entry := &w.settings.ManagedApps[managedIdx]
+						native.Box(c).Key("cat-info-" + entry.ID).FillWidth().Children(func() {
+							kit.Panel(c, func() {
+								catalogCompactInputRow(c, m.ProgramName, "", func(handle *native.Handle) {
+									w.nativeProgramName(c, m, entry, handle)
+								})
+								catalogCompactInputRow(c, m.ManagedAppArgs, m.ManagedArgsHint, func(handle *native.Handle) {
+									input := kit.TextInput(c, &entry.Args).FillWidth().Placeholder(m.ManagedArgsPlaceholder).Label(m.ManagedAppArgs).Bind(handle)
+									if input.Changed() {
+										w.desktop.argsDirty = true
+									}
+									if input.Submitted() {
+										w.commitNativeEdits()
+									} else if !input.Focused() && w.desktop.argsDirty {
+										w.desktop.frameBlurCommits = append(w.desktop.frameBlurCommits, w.commitNativeEdits)
+									}
+								})
+								catalogCompactInputRow(c, m.ManagedWorkingDirectory, m.ManagedWorkingDirectoryHint, func(handle *native.Handle) {
+									input := kit.TextInput(c, &entry.WorkingDirectory).FillWidth().Label(m.ManagedWorkingDirectory).Bind(handle)
+									if input.Changed() {
+										w.desktop.workingDirectoryDirty = true
+									}
+									if input.Submitted() {
+										w.commitNativeEdits()
+									} else if !input.Focused() && w.desktop.workingDirectoryDirty {
+										w.desktop.frameBlurCommits = append(w.desktop.frameBlurCommits, w.commitNativeEdits)
+									}
+								})
+							})
+						})
+					}
+				})
 			}
 		})
 	})
@@ -956,7 +1191,7 @@ func catalogDrawerIconBtn(c *native.Context, icon *native.SVG, label string, act
 }
 
 func catalogMetaRow(c *native.Context, label, value string, mono bool) {
-	native.Row(c).FillWidth().Gap(8).AlignItems(native.Center).Children(func() {
+	native.Row(c).FillWidth().Padding(10, kit.RowPadX).Gap(8).AlignItems(native.Center).Children(func() {
 		kit.Caption(c, label).Shrink(0)
 		native.Spacer(c)
 		if mono {
@@ -965,6 +1200,87 @@ func catalogMetaRow(c *native.Context, label, value string, mono bool) {
 			native.Text(c, value).FontSize(kit.CaptionSize(c)).FontWeight(500).SingleLine().Ellipsis("…").Selectable().Tooltip(value)
 		}
 	})
+}
+
+func catalogCompactPathRow(c *native.Context, label, value string) {
+	native.Row(c).FillWidth().Padding(10, kit.RowPadX).Gap(12).AlignItems(native.Center).Children(func() {
+		kit.Caption(c, label).Shrink(0)
+		kit.Mono(c, value).Grow(1).Shrink(1).MinWidth(0).SingleLine().Ellipsis("…").TextAlign(native.End).Selectable().Tooltip(value)
+	})
+}
+
+func catalogCompactToggle(c *native.Context, value *bool, label, tooltip string) native.Element {
+	t := c.Theme()
+	sw := native.SwitchBase(c, value).FillWidth().Padding(10, kit.RowPadX).Gap(10).
+		AlignItems(native.Center).Label(label).Cursor(native.CursorPointer)
+	if tooltip != "" {
+		sw.Tooltip(tooltip)
+	}
+	on := float32(0)
+	if *value {
+		on = 1
+	}
+	pos := sw.Animate("knob", on, 140*time.Millisecond)
+	hovered := sw.Hovered()
+	sw.Children(func() {
+		kit.Caption(c, label).Grow(1).Shrink(1).MinWidth(0).SingleLine().Ellipsis("…")
+		off := t.Border.Mix(t.Text, 0.15)
+		if hovered {
+			off = t.Border.Mix(t.Text, 0.25)
+		}
+		knobColor := native.RGB(255, 255, 255).Mix(t.AccentText, pos)
+		native.Box(c).Size(t.Space(8), t.Space(4.5)).Radius(t.Space(2.25)).Shrink(0).Background(off.Mix(t.Accent, pos)).
+			Children(func() {
+				native.Box(c).Size(t.Space(3.5), t.Space(3.5)).Radius(kit.PillRadius).Background(knobColor).
+					Absolute().Top(t.Space(0.5)).Left(t.Space(0.5) + pos*t.Space(3.5))
+			})
+	})
+	return sw
+}
+
+func catalogCompactNumberRow(c *native.Context, label, tooltip string, control func(*native.Handle)) {
+	row := native.Row(c).FillWidth().Padding(8, kit.RowPadX).Gap(10).AlignItems(native.Center)
+	if tooltip != "" {
+		row.Tooltip(tooltip)
+	}
+	handle := native.Local(row, "cat-num-handle", func() native.Handle { return native.Handle{} })
+	row.Children(func() {
+		lbl := kit.Caption(c, label).Grow(1).Shrink(1).MinWidth(0).SingleLine().Ellipsis("…")
+		if lbl.Clicked() {
+			handle.Focus()
+		}
+		native.Box(c).Shrink(0).Children(func() {
+			control(handle)
+		})
+	})
+}
+
+func catalogCompactInputRow(c *native.Context, label, tooltip string, control func(*native.Handle)) {
+	col := native.Column(c).FillWidth().Padding(10, kit.RowPadX).Gap(6)
+	if tooltip != "" {
+		col.Tooltip(tooltip)
+	}
+	handle := native.Local(col, "cat-inp-handle", func() native.Handle { return native.Handle{} })
+	col.Children(func() {
+		lbl := kit.Caption(c, label)
+		if lbl.Clicked() {
+			handle.Focus()
+		}
+		control(handle)
+	})
+}
+
+func (w *MainWindow) closeCatalogApp(app model.MergedApp) {
+	if w.callbacks.Runtime == nil {
+		return
+	}
+	go func() {
+		_, _ = w.callbacks.Runtime.CloseAppProcesses(app)
+		w.callbacks.Runtime.Refresh()
+		w.Synchronize(func() {
+			w.loadCatalogAsync(false)
+		})
+	}()
 }
 
 func (w *MainWindow) toggleCatalogFavorite(app model.MergedApp) {
@@ -1697,6 +2013,63 @@ func (w *MainWindow) toggleRunningAppTopMost(hwnd uintptr) {
 				w.desktop.catalog.statusError = err.Error()
 				return
 			}
+			w.loadCatalogAsync(false)
+		})
+	}()
+}
+
+func (w *MainWindow) checkCatalogUpgradesAsync() {
+	svc := w.callbacks.Catalog
+	if svc == nil || w.desktop.catalog.checkingUpgrades {
+		return
+	}
+	w.desktop.catalog.checkingUpgrades = true
+	w.desktop.catalog.statusError = ""
+	w.desktop.catalog.upgradeNotice = ""
+	appsSnapshot := append([]model.MergedApp(nil), w.desktop.catalog.apps...)
+	go func() {
+		matched, err := svc.CheckWingetUpgrades(context.Background(), appsSnapshot)
+		w.Synchronize(func() {
+			cat := &w.desktop.catalog
+			cat.checkingUpgrades = false
+			m := i18n.For(w.settings.Language)
+			if err != nil {
+				cat.statusError = err.Error()
+				return
+			}
+			cat.upgrades = matched
+			if len(matched) > 0 {
+				cat.upgradeNotice = fmt.Sprintf(m.CatalogUpgradesFound, len(matched))
+			} else {
+				cat.upgradeNotice = m.CatalogNoUpgrades
+			}
+		})
+	}()
+}
+
+func (w *MainWindow) upgradeCatalogApp(app model.MergedApp, up win32.WingetUpgrade) {
+	svc := w.callbacks.Catalog
+	if svc == nil || w.desktop.catalog.upgradingID != "" {
+		return
+	}
+	w.desktop.catalog.upgradingID = up.ID
+	w.desktop.catalog.statusError = ""
+	w.desktop.catalog.upgradeNotice = ""
+	go func() {
+		err := svc.UpgradeApp(context.Background(), up.ID)
+		if err == nil {
+			_, _ = svc.ScanRegistry(context.Background())
+		}
+		w.Synchronize(func() {
+			cat := &w.desktop.catalog
+			cat.upgradingID = ""
+			m := i18n.For(w.settings.Language)
+			if err != nil {
+				cat.statusError = err.Error()
+				return
+			}
+			delete(cat.upgrades, app.AppID)
+			cat.upgradeNotice = fmt.Sprintf(m.CatalogUpgradeDone, app.DisplayName)
 			w.loadCatalogAsync(false)
 		})
 	}()

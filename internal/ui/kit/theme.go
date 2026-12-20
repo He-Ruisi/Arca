@@ -30,14 +30,31 @@ const MonoFont = design.MonoFont
 // contrast darkens borders and secondary text as MyGo's own theme does.
 // The result is shared; do not change it.
 func Theme(p ui.Preferences, dark bool) *ui.Theme {
-	key := themeKey{dark: dark, scale: p.TextScale, contrast: p.HighContrast}
-	if t, ok := themes[key]; ok {
-		return t
-	}
-	t := lightTheme
+	id := "light"
 	if dark {
-		t = darkTheme
+		id = "dark"
 	}
+	return ThemeFor(p, id, dark, "md")
+}
+
+// Presets returns all 6 curated minimalist color themes.
+func Presets() []design.PresetInfo { return design.Presets() }
+
+// FrameRadius returns the outer rounded frame radius in DIPs for level.
+func FrameRadius(level string) float32 { return design.FrameRadius(level) }
+
+// ThemeFor resolves a curated palette preset and 4-level corner radius into a
+// cached *ui.Theme and updates the active palette read by Colors(c).
+func ThemeFor(p ui.Preferences, presetID string, darkFallback bool, radiusLevel string) *ui.Theme {
+	t, pal := design.PresetTheme(presetID, darkFallback)
+	currentPalette = pal
+	currentPaletteDark = t.Dark
+	currentPaletteSet = true
+	key := themeKey{preset: presetID, dark: t.Dark, radius: radiusLevel, scale: p.TextScale, contrast: p.HighContrast}
+	if cached, ok := themes[key]; ok {
+		return cached
+	}
+	t.Radius = design.ControlRadiusFor(radiusLevel)
 	if p.TextScale > 0 {
 		t.FontSize = 14 * p.TextScale
 	}
@@ -51,15 +68,25 @@ func Theme(p ui.Preferences, dark bool) *ui.Theme {
 }
 
 type themeKey struct {
+	preset         string
 	dark, contrast bool
+	radius         string
 	scale          float32
 }
 
-// themes is touched on the UI thread only.
-var themes = map[themeKey]*ui.Theme{}
+// themes and currentPalette are touched on the UI thread only.
+var (
+	themes             = map[themeKey]*ui.Theme{}
+	currentPalette     Palette
+	currentPaletteDark bool
+	currentPaletteSet  bool
+)
 
-// Colors returns the palette matching the context's theme.
+// Colors returns the palette matching the active preset/theme.
 func Colors(c *ui.Context) Palette {
+	if currentPaletteSet && currentPaletteDark == c.Theme().Dark {
+		return currentPalette
+	}
 	if c.Theme().Dark {
 		return darkPalette
 	}

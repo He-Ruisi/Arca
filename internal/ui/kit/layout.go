@@ -153,8 +153,22 @@ func Group(c *ui.Context, icon *ui.SVG, title, description string, rows func()) 
 // with quiet hairline dividers separating rows inside the group.
 func Panel(c *ui.Context, rows func()) ui.Element {
 	p := Colors(c)
-	return ui.Column(c).FillWidth().Background(p.Panel).Radius(PanelRadius).
+	return ui.Column(c).FillWidth().Background(p.Panel).Radius(dynamicPanelRadius(c)).
 		Gap(1).Dividers(1, p.Hairline).Children(rows)
+}
+
+func dynamicPanelRadius(c *ui.Context) float32 {
+	r := c.Theme().Radius
+	switch {
+	case r <= 2:
+		return 0
+	case r <= 4:
+		return 6
+	case r >= 10:
+		return 14
+	default:
+		return 10
+	}
 }
 
 // rowName is a row's name with its help, the left side of Row, Toggle and

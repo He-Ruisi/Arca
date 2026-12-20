@@ -33,8 +33,20 @@ func NewShellLauncher() ShellLauncher {
 }
 
 // Launch starts exePath with workingDir defaulting to the executable's parent directory.
+// URL targets bypass filepath cleaning so schemes such as https:// are preserved verbatim.
 func (l *WindowsShellLauncher) Launch(exePath, args, workingDir string, runAsAdmin bool) error {
-	cleanExe := cleanPathValue(exePath)
+	trimmed := strings.Trim(strings.TrimSpace(exePath), `"`)
+	if trimmed == "" {
+		return errors.New("executable path is empty")
+	}
+	verb := "open"
+	if runAsAdmin {
+		verb = "runas"
+	}
+	if isURLTarget(trimmed) {
+		return shellExecute(verb, trimmed, strings.TrimSpace(args), "")
+	}
+	cleanExe := cleanPathValue(trimmed)
 	if cleanExe == "" {
 		return errors.New("executable path is empty")
 	}
@@ -42,11 +54,33 @@ func (l *WindowsShellLauncher) Launch(exePath, args, workingDir string, runAsAdm
 	if dir == "" {
 		dir = filepath.Dir(cleanExe)
 	}
-	verb := "open"
-	if runAsAdmin {
-		verb = "runas"
-	}
 	return shellExecute(verb, cleanExe, strings.TrimSpace(args), dir)
+}
+
+func isURLTarget(raw string) bool {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return false
+	}
+	idx := strings.IndexByte(s, ':')
+	if idx < 2 {
+		return false
+	}
+	scheme := strings.ToLower(s[:idx])
+	for i := 0; i < len(scheme); i++ {
+		ch := scheme[i]
+		isAlpha := ch >= 'a' && ch <= 'z'
+		isDigit := ch >= '0' && ch <= '9'
+		if i == 0 && !isAlpha {
+			return false
+		}
+		if !isAlpha && !isDigit && ch != '+' && ch != '-' && ch != '.' {
+			return false
+		}
+	}
+	return strings.HasPrefix(s[idx:], "://") ||
+		scheme == "mailto" ||
+		scheme == "ms-settings"
 }
 
 // LaunchUWP activates a Microsoft Store / UWP application by AUMID or shell:AppsFolder path.

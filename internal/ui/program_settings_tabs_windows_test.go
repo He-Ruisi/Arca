@@ -96,9 +96,8 @@ func TestProgramSettingsTabs(t *testing.T) {
 	if !tt.HasText(m.StartupInterval) {
 		t.Fatal("startup settings unavailable")
 	}
-	if err := tt.Click("程序列表"); err != nil {
-		t.Fatal(err)
-	}
+	w.desktop.pageTab = pagePrograms
+	tt.Frame()
 	if w.desktop.selected != 0 || !tt.HasText("启动与计划") {
 		t.Fatal("page tabs lost program selection")
 	}
